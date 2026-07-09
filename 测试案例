@@ -1,0 +1,76 @@
+python -c "
+from app.rag.retriever import get_retriever
+
+retriever = get_retriever()
+
+# 测试 3 个不同类型的查询
+queries = [
+    '借钱不还怎么办',
+    '离婚时房产如何分割',
+    '高空抛物造成伤害谁承担责任',
+  ’什么情况下可以解除合同？’,
+]
+
+for q in queries:
+    print(f'
+🔍 Query: {q}')
+    print('-' * 60)
+    results = retriever.retrieve(q, top_k=5)
+    for i, r in enumerate(results, 1):
+        print(f'  [{i}] {r.metadata[\"article_number\"]} (score={r.score:.4f})')
+        print(f'      {r.content[:80]}...')
+    print()
+"
+
+
+
+
+
+
+
+# 进入后端容器
+docker-compose -f docker-compose.dev.yml exec backend bash
+
+# 测试检索
+python -c "
+from app.rag.retriever import get_retriever
+
+retriever = get_retriever()
+
+# 测试 3 个不同类型的查询
+queries = [
+
+'什么情况下可以解除合同？'
+]
+
+for q in queries:
+    print(f'🔍 Query: {q}')
+    print('-' * 60)
+    results = retriever.retrieve(q, top_k=5)
+    for i, r in enumerate(results, 1):
+        print(f' [{i}] {r.metadata[\"article_number\"]} (score={r.score:.4f})')
+        print(f'{r.content[:80]}')
+        print()
+"
+
+
+
+
+
+
+docker-compose -f docker-compose.dev.yml exec backend python -c "
+import asyncio
+from app.llm.factory import get_llm
+from app.llm.base import Message
+
+async def test():
+    llm = get_llm()
+    response = await llm.chat(
+        messages=[Message(role='user', content='用一句话解释什么是不当得利')],
+        temperature=0.3,
+    )
+    print(f'✅ Groq 响应: {response.content}')
+    print(f'📊 Token: {response.token_usage}')
+
+asyncio.run(test())
+"

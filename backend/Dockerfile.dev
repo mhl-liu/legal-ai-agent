@@ -1,0 +1,49 @@
+# ============================================================
+# Legal AI Agent - 开发环境 Dockerfile
+# ============================================================
+# 特点：
+# 1. 使用国内镜像加速
+# 2. PyTorch CPU 版本（不下载 CUDA）
+# 3. volumes 挂载代码，修改后自动热更新
+# ============================================================
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# 系统依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# pip 使用清华镜像
+RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple \
+    && pip config set global.trusted-host pypi.tuna.tsinghua.edu.cn
+
+
+
+# 先装 PyTorch CPU 版本（避免下载 2GB 的 CUDA 版本）
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
+# 安装项目依赖
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+
+
+# 代码通过 volumes 挂载，这里不 COPY
+# 只复制启动需要的最小文件
+COPY app/__init__.py /app/app/__init__.py
+
+# 启动命令（热更新）
+# WebSocket keepalive 调优：
+#   --ws-ping-interval 20  每 20s 发送一次协议级 ping
+#   --ws-ping-timeout 120  等待 pong 的超时提高到 120s，容忍长任务（法条检索/文书生成）
+#                          期间事件循环的短暂抖动，避免过早断开连接。
+#   --timeout-keep-alive 75 HTTP keep-alive 超时，配合前置代理。
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", \
+     "--ws-ping-interval", "20", "--ws-ping-timeout", "180", "--timeout-keep-alive", "75"]
+
+
+

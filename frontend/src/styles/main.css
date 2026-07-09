@@ -1,0 +1,150 @@
+/**
+ * 全局样式
+ *
+ * 放一些跨组件共用的样式
+ * 组件自己的样式写在 <style scoped> 里
+ */
+
+/* ============================================================
+   全局过渡动画
+   ============================================================ */
+
+/* 路由切换动画 */
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+    opacity: 0;
+}
+
+/* ============================================================
+   Markdown 渲染样式（AI 回复中的 Markdown）
+   ============================================================ */
+
+.bubble-text h1,
+.bubble-text h2,
+.bubble-text h3 {
+    margin-top: 12px;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.bubble-text h1 {
+    font-size: 18px;
+}
+
+.bubble-text h2 {
+    font-size: 16px;
+}
+
+.bubble-text h3 {
+    font-size: 15px;
+}
+
+.bubble-text code {
+    background: var(--color-bg-code);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.bubble-text pre {
+    background: var(--color-bg-code);
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+}
+
+.bubble-text pre code {
+    background: none;
+    padding: 0;
+}
+
+.bubble-text blockquote {
+    border-left: 3px solid var(--color-primary);
+    padding-left: 12px;
+    margin: 8px 0;
+    color: var(--color-text-secondary);
+}
+
+.bubble-text table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 8px 0;
+    font-size: 13px;
+}
+
+.bubble-text th,
+.bubble-text td {
+    border: 1px solid var(--color-border);
+    padding: 6px 10px;
+    text-align: left;
+}
+
+.bubble-text th {
+    background: var(--color-bg-code);
+    font-weight: 600;
+}
+
+.bubble-text strong {
+    font-weight: 600;
+}
+
+.bubble-text em {
+    font-style: italic;
+}
+
+/* ============================================================
+   文书内容样式（文书确认面板中的 Markdown）
+   ============================================================ */
+
+.doc-content h1,
+.doc-content h2,
+.doc-content h3 {
+    margin-top: 16px;
+    margin-bottom: 8px;
+}
+
+.doc-content p {
+    margin-bottom: 8px;
+    text-indent: 2em;
+}
+
+.doc-content ul,
+.doc-content ol {
+    padding-left: 2em;
+    margin-bottom: 8px;
+}
+
+/* ============================================================
+      响应式适配
+      ============================================================ */
+
+/* 小屏幕（手机） */
+@media (max-width: 768px) {
+    .app-sidebar {
+        position: fixed;
+        left: 0;
+        top: 56px;
+        bottom: 0;
+        z-index: 100;
+        box-shadow: var(--shadow-lg);
+    }
+
+    .sidebar-collapsed .app-sidebar {
+        display: none;
+    }
+
+    .home-features {
+        grid-template-columns: 1fr;
+    }
+
+    .message-wrapper {
+        max-width: 90%;
+    }
+}

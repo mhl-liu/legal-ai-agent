@@ -1,0 +1,446 @@
+# ============================================================
+# Legal AI Agent - 开发环境（一键启动）
+# ============================================================
+# 启动: docker-compose -f docker-compose.dev.yml up -d
+# 查看日志: docker-compose -f docker-compose.dev.yml logs -f backend
+# 停止: docker-compose -f docker-compose.dev.yml down
+# 清除数据: docker-compose -f docker-compose.dev.yml down -v
+# ============================================================
+
+services:
+  # ============================================================
+  # 后端服务
+  # ============================================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: legal-ai-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app           # 代码热更新
+      - ./backend/scripts:/app/scripts   # 脚本
+      - ./backend/data:/app/data         # 法条文档
+      - ./models:/app/models
+      - model_cache:/root/.cache         # 模型缓存（持久化，避免重复下载）
+    env_file:
+      - ./backend/.env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ============================================================
+  # 中间件
+  # ============================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: legal-ai-postgres
+    environment:
+      POSTGRES_USER: legal_ai
+      POSTGRES_PASSWORD: legal_ai_dev
+      POSTGRES_DB: legal_ai_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legal_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: legal-ai-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: legal-ai-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: legal_ai
+      RABBITMQ_DEFAULT_PASS: legal_ai_dev
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Milvus 依赖 ---
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: legal-ai-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    volumes:
+      - etcd_data:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: legal-ai-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    command: minio server /minio_data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  milvus:
+    image: milvusdb/milvus:v2.3.4
+    container_name: legal-ai-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: minioadmin
+      MINIO_SECRET_ACCESS_KEY: minioadmin
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  etcd_data:
+  minio_data:
+  milvus_data:
+  model_cache:    # 持久化模型缓存，避免每次重启重新下载
+
+
+
+
+
+
+
+
+
+
+
+# # docker-compose.dev.yml
+# # 本地开发用：所有服务容器化，后端支持热重载
+
+# services:
+#   # ============ 后端服务（开发模式）============
+#   backend:
+#     build:
+#       context: ./backend
+#       dockerfile: Dockerfile.dev
+#     ports:
+#       - "8000:8000"
+#     volumes:
+#       # 挂载代码目录，实现热重载
+#       - ./backend/app:/app/app
+#       - ./backend/scripts:/app/scripts
+#       - ./backend/data:/app/data
+#       - ./backend/main.py:/app/main.py
+#     environment:
+#       - DATABASE_URL=postgresql+asyncpg://legal_ai:legal_ai_2024@postgres:5432/legal_ai_db
+#       - REDIS_URL=redis://:redis_2024@redis:6379/0
+#       - MILVUS_HOST=milvus
+#       - MILVUS_PORT=19530
+#       - RABBITMQ_URL=amqp://legal_ai:rabbitmq_2024@rabbitmq:5672/
+#       - LLM_PROVIDER=openai
+#       - OPENAI_API_KEY=${OPENAI_API_KEY}
+#       - OPENAI_MODEL=openai/gpt-oss-120b
+#       - OPENAI_BASE_URL=https://api.groq.com/openai/v1
+#       - APP_ENV=development
+#       - APP_DEBUG=true
+#     depends_on:
+#       postgres:
+#         condition: service_healthy
+#       redis:
+#         condition: service_healthy
+#       milvus:
+#         condition: service_started
+#     networks:
+#       - legal-ai-network
+
+#   # ============ Celery Worker ============
+#   celery-worker:
+#     build:
+#       context: ./backend
+#       dockerfile: Dockerfile.dev
+#     command: celery -A app.worker worker --loglevel=info
+#     volumes:
+#       - ./backend/app:/app/app
+#     environment:
+#       - DATABASE_URL=postgresql+asyncpg://legal_ai:legal_ai_2024@postgres:5432/legal_ai_db
+#       - REDIS_URL=redis://:redis_2024@redis:6379/0
+#       - RABBITMQ_URL=amqp://legal_ai:rabbitmq_2024@rabbitmq:5672/
+#       - OPENAI_API_KEY=${OPENAI_API_KEY}
+#       - OPENAI_MODEL=openai/gpt-oss-120b
+#       - OPENAI_BASE_URL=https://api.groq.com/openai/v1
+#     depends_on:
+#       - rabbitmq
+#       - redis
+#       - postgres
+#     networks:
+#       - legal-ai-network
+
+#   # ============ 基础设施 ============
+#   postgres:
+#     image: postgres:16-alpine
+#     environment:
+#       POSTGRES_USER: legal_ai
+#       POSTGRES_PASSWORD: legal_ai_2024
+#       POSTGRES_DB: legal_ai_db
+#     ports:
+#       - "5433:5432"
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/data
+#       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U legal_ai"]
+#       interval: 5s
+#       timeout: 5s
+#       retries: 5
+#     networks:
+#       - legal-ai-network
+
+#   redis:
+#     image: redis:7-alpine
+#     ports:
+#       - "6379:6379"
+#     command: redis-server --requirepass redis_2024
+#     volumes:
+#       - redis_data:/data
+#     healthcheck:
+#       test: ["CMD", "redis-cli", "-a", "redis_2024", "ping"]
+#       interval: 5s
+#       timeout: 5s
+#       retries: 5
+#     networks:
+#       - legal-ai-network
+
+#   rabbitmq:
+#     image: rabbitmq:3.12-management-alpine
+#     environment:
+#       RABBITMQ_DEFAULT_USER: legal_ai
+#       RABBITMQ_DEFAULT_PASS: rabbitmq_2024
+#     ports:
+#       - "5672:5672"
+#       - "15672:15672"
+#     volumes:
+#       - rabbitmq_data:/var/lib/rabbitmq
+#     healthcheck:
+#       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+#       interval: 10s
+#       timeout: 10s
+#       retries: 5
+#     networks:
+#       - legal-ai-network
+
+#   etcd:
+#     image: quay.io/coreos/etcd:v3.5.5
+#     environment:
+#       ETCD_AUTO_COMPACTION_MODE: revision
+#       ETCD_AUTO_COMPACTION_RETENTION: "1000"
+#       ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+#     volumes:
+#       - etcd_data:/etcd
+#     command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+#     networks:
+#       - legal-ai-network
+
+#   minio:
+#     image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+#     environment:
+#       MINIO_ACCESS_KEY: minioadmin
+#       MINIO_SECRET_KEY: minioadmin
+#     ports:
+#       - "9000:9000"
+#       - "9001:9001"
+#     volumes:
+#       - minio_data:/minio_data
+#     command: minio server /minio_data --console-address ":9001"
+#     networks:
+#       - legal-ai-network
+
+#   milvus:
+#     image: milvusdb/milvus:v2.3.4
+#     command: ["milvus", "run", "standalone"]
+#     environment:
+#       ETCD_ENDPOINTS: etcd:2379
+#       MINIO_ADDRESS: minio:9000
+#     ports:
+#       - "19530:19530"
+#       - "9091:9091"
+#     volumes:
+#       - milvus_data:/var/lib/milvus
+#     depends_on:
+#       - etcd
+#       - minio
+#     networks:
+#       - legal-ai-network
+
+# volumes:
+#   postgres_data:
+#   redis_data:
+#   rabbitmq_data:
+#   etcd_data:
+#   minio_data:
+#   milvus_data:
+
+# networks:
+#   legal-ai-network:
+#     driver: bridge
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#
+## docker-compose.dev.yml
+## 本地开发用：只启动中间件，backend/frontend 在本地跑
+#
+
+#services:
+#  postgres:
+#    image: postgres:16-alpine
+#    environment:
+#      POSTGRES_USER: legal_ai
+#      POSTGRES_PASSWORD: legal_ai_2024
+#      POSTGRES_DB: legal_ai_db
+#    ports:
+#      - "5433:5432"
+#    volumes:
+#      - postgres_data:/var/lib/postgresql/data
+#      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql
+#    healthcheck:
+#      test: ["CMD-SHELL", "pg_isready -U legal_ai"]
+#      interval: 5s
+#      timeout: 5s
+#      retries: 5
+#
+#  redis:
+#    image: redis:7-alpine
+#    ports:
+#      - "6379:6379"
+#    command: redis-server --requirepass redis_2024
+#    healthcheck:
+#      test: ["CMD", "redis-cli", "-a", "redis_2024", "ping"]
+#      interval: 5s
+#      timeout: 5s
+#      retries: 5
+#
+#  rabbitmq:
+#    image: rabbitmq:3.12-management-alpine
+#    environment:
+#      RABBITMQ_DEFAULT_USER: legal_ai
+#      RABBITMQ_DEFAULT_PASS: rabbitmq_2024
+#    ports:
+#      - "5672:5672"
+#      - "15672:15672"
+#    healthcheck:
+#      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+#      interval: 10s
+#      timeout: 10s
+#      retries: 5
+#
+#  etcd:
+#    image: quay.io/coreos/etcd:v3.5.5
+#    environment:
+#      ETCD_AUTO_COMPACTION_MODE: revision
+#      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+#      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+#    volumes:
+#      - etcd_data:/etcd
+#    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+#
+#  minio:
+#    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+#    environment:
+#      MINIO_ACCESS_KEY: minioadmin
+#      MINIO_SECRET_KEY: minioadmin
+#    ports:
+#      - "9001:9001"
+#      - "9000:9000"
+#    volumes:
+#      - minio_data:/minio_data
+#    command: minio server /minio_data --console-address ":9001"
+#
+#  milvus:
+#    image: milvusdb/milvus:v2.3.4
+#    command: ["milvus", "run", "standalone"]
+#    environment:
+#      ETCD_ENDPOINTS: etcd:2379
+#      MINIO_ADDRESS: minio:9000
+#    ports:
+#      - "19530:19530"
+#      - "9091:9091"
+#    volumes:
+#      - milvus_data:/var/lib/milvus
+#    depends_on:
+#      - etcd
+#      - minio
+#
+#volumes:
+#  postgres_data:
+#  etcd_data:
+#  minio_data:
+#  milvus_data:

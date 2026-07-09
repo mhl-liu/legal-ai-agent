@@ -1,0 +1,123 @@
+
+# ================================================================
+# 📄 文件: .github/workflows/ci.yml
+# 📍 路径: ./.github/workflows/ci.yml
+# 说明: GitHub Actions CI/CD Pipeline
+# ================================================================
+
+name: Legal AI Agent CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+
+jobs:
+  # ============ Backend 测试 ============
+  backend-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: legal_ai
+          POSTGRES_PASSWORD: legal_ai_2024
+          POSTGRES_DB: legal_ai_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Install dependencies
+        working-directory: ./backend
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run linting
+        working-directory: ./backend
+        run: |
+          pip install ruff
+          ruff check .
+
+      - name: Run tests
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://legal_ai:legal_ai_2024@localhost:5432/legal_ai_db
+          REDIS_URL: redis://localhost:6379/0
+          MILVUS_HOST: localhost
+          MILVUS_PORT: 19530
+          LLM_PROVIDER: openai
+          OPENAI_API_KEY: sk-test-key
+        run: |
+          pytest tests/ -v --tb=short
+
+  # ============ Frontend 构建 ============
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Type check
+        working-directory: ./frontend
+        run: npx vue-tsc --noEmit
+
+      - name: Build
+        working-directory: ./frontend
+        run: npm run build
+
+  # ============ Docker 构建验证 ============
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-build]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t legal-ai-backend ./backend
+
+      - name: Build frontend image
+        run: docker build -t legal-ai-frontend ./frontend
+
+      - name: Verify docker-compose config
+        run: docker compose config
+
+
+

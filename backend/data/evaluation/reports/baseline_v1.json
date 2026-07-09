@@ -1,0 +1,1024 @@
+{
+  "meta": {
+    "run_name": "baseline_v1",
+    "timestamp": "2026-06-17T09:49:14.650531",
+    "total_cases": 52
+  },
+  "ragas_metrics": {
+    "context_precision": 0.6094,
+    "context_recall": 0.6474,
+    "faithfulness": 0.2404,
+    "answer_relevancy": 0.2308,
+    "overall": 0.432
+  },
+  "by_difficulty": {
+    "easy": {
+      "count": 20,
+      "avg_context_precision": 0.5625,
+      "avg_context_recall": 0.75,
+      "avg_faithfulness": 0.225,
+      "avg_answer_relevancy": 0.225,
+      "avg_overall": 0.440625
+    },
+    "medium": {
+      "count": 20,
+      "avg_context_precision": 0.5416666666666667,
+      "avg_context_recall": 0.6,
+      "avg_faithfulness": 0.325,
+      "avg_answer_relevancy": 0.325,
+      "avg_overall": 0.44791666666666663
+    },
+    "hard": {
+      "count": 12,
+      "avg_context_precision": 0.800462962962963,
+      "avg_context_recall": 0.5555555555555555,
+      "avg_faithfulness": 0.125,
+      "avg_answer_relevancy": 0.08333333333333333,
+      "avg_overall": 0.39108796296296294
+    }
+  },
+  "legal_metrics": {
+    "total_cases": 52,
+    "avg_citation_accuracy": 0.13461538461538464,
+    "avg_legal_reasoning": 0.14807692307692305,
+    "avg_practicality": 0.14615384615384616,
+    "avg_risk_awareness": 0.15576923076923077,
+    "avg_legal_overall": 0.14471153846153845,
+    "worst_cases": [
+      {
+        "query": "我哥哥两年前出门就没回来，警察也找不到他，怎么才能让法院认定他失踪呢？",
+        "score": 0.0
+      },
+      {
+        "query": "我想了解一下新的民事诉讼法什么时候开始实施，并且之前的试行法会怎么样？",
+        "score": 0.0
+      },
+      {
+        "query": "我因为一些原因需要申请宣告一张票据无效，但是没有人对此提出异议，我可以直接从法院获得判决吗？",
+        "score": 0.0
+      }
+    ]
+  },
+  "details": [
+    {
+      "query": "我哥哥两年前出门就没回来，警察也找不到他，怎么才能让法院认定他失踪呢？",
+      "ground_truth_articles": [
+        "第一百九十条"
+      ],
+      "retrieved_articles": [
+        "第四十五条",
+        "第四十条",
+        "第一百九十条",
+        "第四十二条",
+        "第一百九十二条"
+      ],
+      "context_precision": 0.3333,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3333
+    },
+    {
+      "query": "我和对方因为合同纠纷正在法院审理，对方认为审判员一个人审理违反法律规定，可以申请改由合议庭审理吗？",
+      "ground_truth_articles": [
+        "第四十三条"
+      ],
+      "retrieved_articles": [
+        "第四十三条",
+        "第四十一条",
+        "第四十条",
+        "第四十二条",
+        "第一百八十五条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我想了解一下新的民事诉讼法什么时候开始实施，并且之前的试行法会怎么样？",
+      "ground_truth_articles": [
+        "第三百零六条"
+      ],
+      "retrieved_articles": [
+        "第三百零六条",
+        "第一条",
+        "第二条",
+        "第一百九十条",
+        "第六十九条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我和房东因为房子漏水问题闹得很不愉快，我想知道如果我们双方同意的话，可以用什么程序来解决这个问题？",
+      "ground_truth_articles": [
+        "第一百六十条"
+      ],
+      "retrieved_articles": [
+        "第二百三十三条",
+        "第二百九十六条",
+        "第七百四十一条",
+        "第五十三条",
+        "第五百六十二条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "我借钱给别人，现在他不还钱了，我可以让法院直接冻结他的银行账户吗？",
+      "ground_truth_articles": [
+        "第二百五十五条"
+      ],
+      "retrieved_articles": [
+        "第二百五十五条",
+        "第一百零六条",
+        "第五百三十九条",
+        "第二百五十三条",
+        "第五百三十八条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我和别人有一个合同纠纷案件，审判员竟然是我老婆的表弟，我觉得他肯定会偏袒我老婆一方，该怎么办？",
+      "ground_truth_articles": [
+        "第四十七条"
+      ],
+      "retrieved_articles": [
+        "第一百五十七条",
+        "第四十三条",
+        "第五百零四条",
+        "第五十六条",
+        "第一百六十六条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "我对法院的第一审裁定不满意，想上诉，第二审法院会怎么处理？",
+      "ground_truth_articles": [
+        "第一百七十八条"
+      ],
+      "retrieved_articles": [
+        "第一百七十八条",
+        "第一百八十一条",
+        "第一百八十条",
+        "第一百七十七条",
+        "第一百七十六条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我因为一些原因需要申请宣告一张票据无效，但是没有人对此提出异议，我可以直接从法院获得判决吗？",
+      "ground_truth_articles": [
+        "第二百三十三条"
+      ],
+      "retrieved_articles": [
+        "第二百三十三条",
+        "第二百二十九条",
+        "第一百八十条",
+        "第一百四十七条",
+        "第一百四十八条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.5,
+      "overall": 0.625
+    },
+    {
+      "query": "我妈妈因为病情已经不能自己管理生活了，需要申请认定她无民事行为能力，但是需要进行什么样的鉴定和审查过程呢？",
+      "ground_truth_articles": [
+        "第一百九十九条"
+      ],
+      "retrieved_articles": [
+        "第一百九十九条",
+        "第一百九十八条",
+        "第二十四条",
+        "第二百条",
+        "第二百零一条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.5,
+      "overall": 0.625
+    },
+    {
+      "query": "我和房东因为房子漏水的问题打了官司，一审法院判我赢了，房东现在要上诉，我想知道二审法院的判决是不是最后的结果了",
+      "ground_truth_articles": [
+        "第一百八十二条"
+      ],
+      "retrieved_articles": [
+        "第一百八十条",
+        "第一百七十八条",
+        "第一百七十七条",
+        "第二百八十六条",
+        "第一百七十九条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "如果我在国外，想委托律师在中国为我打官司，但是我的授权委托书是通过朋友带回国的，没有经过使领馆证明，律师的权限包括什么，如何变更或者解除？同时，律师如何进行证据收集？",
+      "ground_truth_articles": [
+        "第六十二条",
+        "第六十三条",
+        "第六十四条"
+      ],
+      "retrieved_articles": [
+        "第六十二条",
+        "第二百七十五条",
+        "第二百九十四条",
+        "第二百八十四条",
+        "第六十四条"
+      ],
+      "context_precision": 0.7,
+      "context_recall": 0.6667,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "overall": 0.4667
+    },
+    {
+      "query": "小王和小李签订了一份合同，其中包括仲裁条款，约定任何争议将通过仲裁解决。合同签订后，小王和小李发生争议，双方同意通过仲裁机构解决。仲裁机构做出裁决，小王拒绝履行。小李想知道可以如何执行仲裁裁决，如果仲裁裁决有错误，可以向哪个机构申请纠正？另外，如果他们的合同中没有订有仲裁条款，他们可以直接申请人民法院执行吗？",
+      "ground_truth_articles": [
+        "第二百四十七条",
+        "第二百四十八条",
+        "第二百四十九条"
+      ],
+      "retrieved_articles": [
+        "第二百四十八条",
+        "第二百九十二条",
+        "第二百九十条",
+        "第二百九十一条",
+        "第二百八十八条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 0.3333,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3333
+    },
+    {
+      "query": "我已经向法院提起诉讼，但现在我想撤诉，可以吗？如果我现在提出撤诉，法院会怎么处理？如果法院不准许撤诉，我可以不去庭审吗？另外，庭审过程中会有笔录记录吗？如果我对笔录的内容有异议，可以申请修改吗？",
+      "ground_truth_articles": [
+        "第一百四十八条",
+        "第一百四十九条",
+        "第一百五十条"
+      ],
+      "retrieved_articles": [
+        "第一百四十八条",
+        "第一百四十六条",
+        "第一百七十六条",
+        "第一百五十条",
+        "第一百七十九条"
+      ],
+      "context_precision": 0.75,
+      "context_recall": 0.6667,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.6042
+    },
+    {
+      "query": "我买的东西根本不能用，质量太差了，能不能拒绝接受或者解除合同？",
+      "ground_truth_articles": [
+        "第六百一十条"
+      ],
+      "retrieved_articles": [
+        "第六百一十条",
+        "第七百三十一条",
+        "第五百六十二条",
+        "第五百一十条",
+        "第六百三十一条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我养的狗被邻居的孩子惹怒后咬伤了他，孩子的家长可以要求谁赔偿？",
+      "ground_truth_articles": [
+        "第一千二百五十条"
+      ],
+      "retrieved_articles": [
+        "第一千二百五十条",
+        "第一千二百三十三条",
+        "第一千二百四十七条",
+        "第一千二百四十四条",
+        "第一千二百四十五条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我在山区买了一块地，想知道国家是不是会收取使用费？",
+      "ground_truth_articles": [
+        "第三百二十五条"
+      ],
+      "retrieved_articles": [
+        "第三百五十一条",
+        "第三百二十五条",
+        "第二百五十条",
+        "第三百四十四条",
+        "第三百四十三条"
+      ],
+      "context_precision": 0.5,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.375
+    },
+    {
+      "query": "我无意中发现邻居家着火了，赶紧打了消防电话并且自己也帮忙救火，导致我自己的手机和衣服都损坏了。现在邻居家已经安全了，但是我该怎么办才能得到补偿？",
+      "ground_truth_articles": [
+        "第九百七十九条"
+      ],
+      "retrieved_articles": [
+        "第一百八十三条",
+        "第一百八十四条",
+        "第六百五十三条",
+        "第一百八十二条",
+        "第十一条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.0
+    },
+    {
+      "query": "我请了一个律师来处理我的房产继承事务，但是现在律师说需要更改原来的计划，问我同意不同意。我该怎么办？",
+      "ground_truth_articles": [
+        "第九百二十二条"
+      ],
+      "retrieved_articles": [
+        "第五百三十三条",
+        "第九百二十二条",
+        "第九百三十五条",
+        "第八百零五条",
+        "第七百七十七条"
+      ],
+      "context_precision": 0.5,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.375
+    },
+    {
+      "query": "我所在的公司设有监事会，想知道监事会的主要职责是什么？",
+      "ground_truth_articles": [
+        "第八十二条"
+      ],
+      "retrieved_articles": [
+        "第八十二条",
+        "第九十三条",
+        "第八十一条",
+        "第八十条",
+        "第八十九条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我奶奶现在身体还好，但是年龄大了，担心以后万一自己不能照顾自己了，能不能提前找个监护人替自己打理事务？",
+      "ground_truth_articles": [
+        "第三十三条"
+      ],
+      "retrieved_articles": [
+        "第三十三条",
+        "第二十九条",
+        "第三十四条",
+        "第三十二条",
+        "第三十五条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我请了一个装修师傅来给我家做装修，他说要按照我的要求来做，但是现在他做得不太满意，我想知道按照法律规定，这种情况应该怎么办?",
+      "ground_truth_articles": [
+        "第七百七十条"
+      ],
+      "retrieved_articles": [
+        "第七百七十六条",
+        "第七百八十一条",
+        "第八百零一条",
+        "第七百七十五条",
+        "第五百一十条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "overall": 0.125
+    },
+    {
+      "query": "我奶奶最近因为生病一直处于昏迷状态，一个亲戚趁机说服她签了份房产转让协议，现在我奶奶已经醒过来，非常愤怒，要求撤销这个协议，有没有法律依据可以支持她?",
+      "ground_truth_articles": [
+        "第一百五十一条"
+      ],
+      "retrieved_articles": [
+        "第一百五十一条",
+        "第六百六十四条",
+        "第六百五十八条",
+        "第五百三十九条",
+        "第一百四十七条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "overall": 0.625
+    },
+    {
+      "query": "我把东西存放在仓库里，但是合同上没有写明存放的时间，仓库可以直接把我的东西拿出来吗？",
+      "ground_truth_articles": [
+        "第九百一十四条"
+      ],
+      "retrieved_articles": [
+        "第九百一十四条",
+        "第九百一十条",
+        "第九百一十六条",
+        "第九百零三条",
+        "第九百一十一条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "如果我和朋友一起开了一家公司，是合伙制的，那么公司的财产是怎么分配的？在公司运营过程中，我们如何做出决定？如果其中一个合伙人因为执行公司事务而花费了很多钱，能不能要求其他合伙人给予补偿？",
+      "ground_truth_articles": [
+        "第九百六十九条",
+        "第九百七十条",
+        "第九百七十一条"
+      ],
+      "retrieved_articles": [
+        "第九百七十条",
+        "第九百六十九条",
+        "第九百七十一条",
+        "第九百七十二条",
+        "第九百七十三条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我的爷爷去世了，留下一套房子和一些存款，这些都是他和奶奶共同所有的财产。爷爷去世前没有写遗嘱，但是他的妹妹曾经表示要放弃继承 quyền。爷爷的妹妹现在已经去世了，但是她有一个儿子。爷爷去世后，我是他的唯一继承人，但是我在分割遗产之前也去世了，没有留下任何子女。那么，这套房子和存款应该怎么分配？",
+      "ground_truth_articles": [
+        "第一千一百五十二条",
+        "第一千一百五十三条",
+        "第一千一百五十四条"
+      ],
+      "retrieved_articles": [
+        "第一千一百五十二条",
+        "第一千一百三十条",
+        "第一千一百二十八条",
+        "第一千一百二十七条",
+        "第一千一百五十三条"
+      ],
+      "context_precision": 0.7,
+      "context_recall": 0.6667,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3417
+    },
+    {
+      "query": "如果我想转让一块建设用地使用权，附着于该土地上的建筑物、构筑物及其附属设施会如何处理？另外，如果我只转让建筑物、构筑物及其附属设施，占用范围内的建设用地使用权又该如何处理？假设转让后，政府因公共利益需要提前收回该土地，应当按照哪些规定进行？",
+      "ground_truth_articles": [
+        "第三百五十六条",
+        "第三百五十七条",
+        "第三百五十八条"
+      ],
+      "retrieved_articles": [
+        "第三百五十六条",
+        "第三百五十七条",
+        "第三百四十四条",
+        "第四百一十七条",
+        "第三百五十八条"
+      ],
+      "context_precision": 0.8667,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.4667
+    },
+    {
+      "query": "我和朋友签了一个合同，合同上说是借款，但其实我们是为了投资一个项目，我现在想知道我们之间的关系到底是借款关系还是投资关系，法院会怎么判?",
+      "ground_truth_articles": [
+        "第十五条"
+      ],
+      "retrieved_articles": [
+        "第六百六十七条",
+        "第六百六十八条",
+        "第十五条",
+        "第八百五十五条",
+        "第六百七十九条"
+      ],
+      "context_precision": 0.3333,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.5833
+    },
+    {
+      "query": "我和对方有一个互相欠款的关系，我欠对方5000元，对方欠我3000元，现在我想抵销这两笔债务，但是对方还欠我一些利息和费用，怎么办？顺序是怎样的？",
+      "ground_truth_articles": [
+        "第五百六十条"
+      ],
+      "retrieved_articles": [
+        "第五百六十八条",
+        "第五百六十一条",
+        "第五百二十五条",
+        "第五百六十条",
+        "第五百六十八条"
+      ],
+      "context_precision": 0.25,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3125
+    },
+    {
+      "query": "我有一个债权转让给了两个不同的人，现在债务人说已经支付给其中一个了，不再给我支付，可以吗？",
+      "ground_truth_articles": [
+        "第五十条"
+      ],
+      "retrieved_articles": [
+        "第五百五十一条",
+        "第五百三十一条",
+        "第五百二十四条",
+        "第五百四十五条",
+        "第四十七条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.0
+    },
+    {
+      "query": "我和朋友签了一个购房意向书，里面写明了房子的价格和面积，但是没有具体写明什么时候签正式合同，现在我想知道这算不算预约合同？",
+      "ground_truth_articles": [
+        "第六条"
+      ],
+      "retrieved_articles": [
+        "第六条",
+        "第四百九十五条",
+        "第七条",
+        "第四百九十一条",
+        "第四百七十条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.5,
+      "overall": 0.625
+    },
+    {
+      "query": "我和某公司签订了合同，但他们没有按照约定交付定金，现在合同的主要义务已经完成了，合同算成立吗？",
+      "ground_truth_articles": [
+        "第五百八十七条"
+      ],
+      "retrieved_articles": [
+        "第五百八十七条",
+        "第三条",
+        "第四百九十条",
+        "第六条",
+        "第五百八十六条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我和朋友签了一个合同，但是合同中有一些条款我觉得不太公平，我可以根据民法典来维护我的权利吗？",
+      "ground_truth_articles": [
+        "第五十五条"
+      ],
+      "retrieved_articles": [
+        "第九条",
+        "第十七条",
+        "第三十四条",
+        "第六条",
+        "第四百六十六条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "我和房东签了租房合同，但房子一直漏水，房东不肯维修，我可以根据民法典的相关规定来维护我的权利吗？",
+      "ground_truth_articles": [
+        "第五十九条"
+      ],
+      "retrieved_articles": [
+        "第七百一十三条",
+        "第七百一十二条",
+        "第七百四十一条",
+        "第七百五十条",
+        "第七百一十五条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "overall": 0.125
+    },
+    {
+      "query": "我租的房子漏水了，房东说不是他的责任，按照合同约定我需要自己维修，但我觉得这是房东应该承担的责任，按照法律规定，谁应该负责维修？",
+      "ground_truth_articles": [
+        "第十三条"
+      ],
+      "retrieved_articles": [
+        "第七百一十三条",
+        "第七百一十二条",
+        "第七百四十一条",
+        "第七百五十条",
+        "第七百一十四条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.0
+    },
+    {
+      "query": "我和别人签了一个合同，但是合同存在一些问题，可能是无效或者可以撤销的，当时我们已经在相关部门办理了备案和批准，甚至已经转移了财产权利，现在我想申请撤销合同，法院会支持我吗？",
+      "ground_truth_articles": [
+        "第十三条"
+      ],
+      "retrieved_articles": [
+        "第十三条",
+        "第四十九条",
+        "第十九条",
+        "第五百二十二条",
+        "第四十五条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我和别人签了一个合同，但是我们双方都没能完全按照合同履行义务，合同目的也没能实现，现在我想让对方支付定金罚款，法院会支持我吗？",
+      "ground_truth_articles": [
+        "第六十八条"
+      ],
+      "retrieved_articles": [
+        "第五百八十七条",
+        "第六十八条",
+        "第五百八十七条",
+        "第二十六条",
+        "第六十一条"
+      ],
+      "context_precision": 0.5,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.625
+    },
+    {
+      "query": "甲公司和乙公司签订了一份买卖合同，后来甲公司将其债权转让给了丙公司，但没有通知乙公司。在丙公司向乙公司请求履行合同之前，乙公司已经向甲公司支付了部分款项。现在，丙公司要求乙公司按照合同履行全部义务，乙公司则主张已经向甲公司支付了部分款项，要求丙公司承担相应的返还责任。同时，乙公司还主张由于甲公司未能通知其债权转让事实而遭受了经济损失，希望从认定的债权数额中扣除。请问，人民法院如何处理这一情况？",
+      "ground_truth_articles": [
+        "第四十六条",
+        "第四十七条",
+        "第四十八条"
+      ],
+      "retrieved_articles": [
+        "第四十八条",
+        "第四十九条",
+        "第五十条",
+        "第五百四十六条",
+        "第十九条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 0.3333,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3333
+    },
+    {
+      "query": "甲公司与乙公司签订了一份合作协议，约定甲公司支付100万元的保证金，协议中没有明确说明保证金的性质。后来，乙公司拒绝履行协议，甲公司要求乙公司支付违约金，乙公司以协议不成立为由抗辩，且要求减少违约金。第一审法院判决支持乙公司的抗辩，但没有释明是否需要调整违约金。现在，甲公司上诉到第二审法院，要求支付违约金，乙公司则请求减少违约金。在这种情况下，第二审法院如何处理这一案件？",
+      "ground_truth_articles": [
+        "第六十六条",
+        "第六十七条",
+        "第五百八十七条"
+      ],
+      "retrieved_articles": [
+        "第六十六条",
+        "第六十四条",
+        "第五百八十五条",
+        "第五百八十四条",
+        "第六十五条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 0.3333,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.5833
+    },
+    {
+      "query": "某公司法定代表人张某与供应商李某签订了一份采购合同，但是张某在签订合同时仅以个人名义签名，没有加盖公司的印章。后来，公司以合同未加盖公司印章为由，否认该合同的效力。同时，张某在签订合同时超越了其代表权限，但李某能够证明张某的行为构成表见代表。请问，法院会如何判决该合同的效力？",
+      "ground_truth_articles": [
+        "第二十二条",
+        "第五百零四条",
+        "第一百七十二条"
+      ],
+      "retrieved_articles": [
+        "第一百五十七条",
+        "第二十二条",
+        "第五百零四条",
+        "第二十条",
+        "第五百零四条"
+      ],
+      "context_precision": 0.5889,
+      "context_recall": 0.6667,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3139
+    },
+    {
+      "query": "我在商场买了一件衣服，结果发现质量很差，商家明知衣服有质量问题还卖给我，造成我健康损害，我可以要求商家赔偿吗？",
+      "ground_truth_articles": [
+        "第五十五条"
+      ],
+      "retrieved_articles": [
+        "第五十一条",
+        "第四十条",
+        "第五十五条",
+        "第四十九条",
+        "第一千二百零三条"
+      ],
+      "context_precision": 0.3333,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.5833
+    },
+    {
+      "query": "我在网上买了一个产品，但是卖家没有提供任何联系方式和售后服务信息，这样合法吗？",
+      "ground_truth_articles": [
+        "第二十八条"
+      ],
+      "retrieved_articles": [
+        "第二十八条",
+        "第四十四条",
+        "第八条",
+        "第七条",
+        "第三条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.5
+    },
+    {
+      "query": "我在某商场买了一件衣服，质量很差，商家不愿意退换，我该怎么办？",
+      "ground_truth_articles": [
+        "第十七条"
+      ],
+      "retrieved_articles": [
+        "第五十四条",
+        "第二十四条",
+        "第五十二条",
+        "第五十九条",
+        "第十条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "overall": 0.125
+    },
+    {
+      "query": "我买的商品有质量问题，想去法院起诉，但是不知道法院会不会接收我的案件，怎么才能方便地提起诉讼呢？",
+      "ground_truth_articles": [
+        "第三十五条"
+      ],
+      "retrieved_articles": [
+        "第三十五条",
+        "第九十一条",
+        "第四十七条",
+        "第一百二十三条",
+        "第六百二十三条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "最近我买的电子产品有质量问题，想投诉但是不知道该找谁，我可以找消费者协会吗？",
+      "ground_truth_articles": [
+        "第三十七条"
+      ],
+      "retrieved_articles": [
+        "第四十七条",
+        "第四十六条",
+        "第三十九条",
+        "第三十二条",
+        "第三十条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "我在网上买了一个质量很差的商品，卖家不肯退款，国家会不会有相关部门来处理这种情况？",
+      "ground_truth_articles": [
+        "第三十四条"
+      ],
+      "retrieved_articles": [
+        "第三十三条",
+        "第三十二条",
+        "第二十四条",
+        "第十九条",
+        "第五十四条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.5,
+      "overall": 0.125
+    },
+    {
+      "query": "我在网上买了一件衣服，卖家说它是纯棉的，但我收到货后发现它是混纺的，卖家这样做是违法的吗？",
+      "ground_truth_articles": [
+        "第二十条"
+      ],
+      "retrieved_articles": [
+        "第六百三十六条",
+        "第六百三十五条",
+        "第二十条",
+        "第五十七条",
+        "第六百一十九条"
+      ],
+      "context_precision": 0.3333,
+      "context_recall": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3333
+    },
+    {
+      "query": "我在网上买了一个假货，卖家不回复我了，平台也说不清楚卖家的联系方式，我该怎么办？",
+      "ground_truth_articles": [
+        "第四十四条"
+      ],
+      "retrieved_articles": [
+        "第四十四条",
+        "第二十八条",
+        "第五十条",
+        "第八条",
+        "第五十四条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我在商场买了一件衣服，结果质量很差，能不能得到国家的保护？",
+      "ground_truth_articles": [
+        "第五条"
+      ],
+      "retrieved_articles": [
+        "第五百一十条",
+        "第二十三条",
+        "第五十四条",
+        "第三十三条",
+        "第十一条"
+      ],
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.25
+    },
+    {
+      "query": "我加入了一个消费者组织，结果他们开始给我推荐一些商品，说这些是最好的选择，并且要我付费加入他们的‘优质会员’，这样就能享受更多折扣，我该怎么办？",
+      "ground_truth_articles": [
+        "第三十八条"
+      ],
+      "retrieved_articles": [
+        "第三十八条",
+        "第九条",
+        "第二十条",
+        "第七条",
+        "第十二条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.5,
+      "overall": 0.75
+    },
+    {
+      "query": "我在网上买了一件衣服，店家说不支持退货，理由是衣服已经被拆封，店家还在网站上有一个免责声明，说买家一旦购买就视为放弃所有权利。然而，我在购买时并没有看到任何关于不支持退货的说明，店家也没有明确说明商品的质量问题。请问，我可以退货吗？店家的做法合法吗？",
+      "ground_truth_articles": [
+        "第二十五条",
+        "第二十六条",
+        "第二十七条"
+      ],
+      "retrieved_articles": [
+        "第二十四条",
+        "第二十五条",
+        "第五十四条",
+        "第九条",
+        "第十条"
+      ],
+      "context_precision": 0.5,
+      "context_recall": 0.3333,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.2083
+    },
+    {
+      "query": "我在一家健身房预付了一年的会员费，但是健身房一直没有提供约定的服务，说是设备还没有到货。我要求退款，但他们不肯退，还说我要是退款要扣除一些费用。另外，我在他们那里买了一些健身器材，结果发现质量有问题。现在我想知道，我能不能要回我的钱，或者说他们要对我造成的损失负责，怎么算损失呢？",
+      "ground_truth_articles": [
+        "第五十三条",
+        "第五十四条",
+        "第五十五条"
+      ],
+      "retrieved_articles": [
+        "第八条",
+        "第五十三条",
+        "第五百一十条",
+        "第二十四条",
+        "第五十二条"
+      ],
+      "context_precision": 0.5,
+      "context_recall": 0.3333,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.2083
+    },
+    {
+      "query": "我在网上购买了一件衣服，结果发现质量很差，销售商还不愿意退货，我觉得我的权益受到了损害，而且他们还泄露了我的个人信息，我该怎么办？",
+      "ground_truth_articles": [
+        "第十二条",
+        "第十三条",
+        "第十四条"
+      ],
+      "retrieved_articles": [
+        "第十四条",
+        "第五十条",
+        "第五十四条",
+        "第八条",
+        "第五十二条"
+      ],
+      "context_precision": 1.0,
+      "context_recall": 0.3333,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.0,
+      "overall": 0.3333
+    }
+  ]
+}

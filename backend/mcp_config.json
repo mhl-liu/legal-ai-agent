@@ -1,0 +1,30 @@
+
+{
+  "mcpServers": {
+    "legal-ai-agent": {
+      "description": "法律智能客服 - 提供法条检索和案例检索能力",
+      "transport": {
+        "type": "sse",
+        "url": "http://localhost:8001/sse"
+      },
+      "tools": [
+        {
+          "name": "search_similar_cases",
+          "description": "根据案情描述搜索相似案例"
+        },
+        {
+          "name": "get_case_detail",
+          "description": "根据案例 ID 获取完整案例信息"
+        },
+        {
+          "name": "analyze_case_relevance",
+          "description": "分析指定案例与当前案情的关联性"
+        },
+        {
+          "name": "search_law_statutes",
+          "description": "根据查询文本搜索相关法条"
+        }
+      ]
+    }
+  }
+}
