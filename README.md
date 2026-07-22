@@ -1,5 +1,5 @@
 # 法律智能客服 AI Agent — 项目报告
-
+demo视频地址： https://www.bilibili.com/video/BV1uogy6uEQJ/?spm_id_from=333.1387.list.card_archive.click&vd_source=d20022f10cfb46ac4bcb50184c00b387
 ## 一、项目概述
 
 Legal AI Agent 是一个面向法律咨询场景的多阶段智能对话系统。系统以 **LangGraph 状态机** 为核心，将法律咨询流程拆分为 11 个可控节点，覆盖从案情采集、法条检索、案例匹配、文书生成到质量评分的完整链路。前端采用 Vue 3 + TypeScript 构建单页应用，通过 WebSocket 与后端实时交互，支持流式输出、人机确认（HITL）和动态流程定制。
