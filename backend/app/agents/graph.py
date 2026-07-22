@@ -1,20 +1,23 @@
 """
 LangGraph 主图定义
 
-完整流程：
-  intake → scoring → human_confirm
-    → statute_retrieval → statute_confirm
-    → case_search → case_confirm
-    → document_generation → document_scoring → document_confirm
+完整流程（entry router 分发）：
+  workflow_entry →（按 session_plan 分发）
+    → intake → scoring → human_confirm（案情摘要组）
+      → statute_retrieval → statute_confirm（法条搜索组）
+      → case_search → case_confirm（案例搜索组）
+      → document_generation → document_scoring → document_confirm（法律文书组）
     → complete
 
 特性：
+- entry router 支持跳过 intake（用户未选案情摘要时直接进入下游）
 - 4 个 Human-in-the-Loop 确认点
 - 文书评分闭环（不通过自动重试）
+- 全节点幂等守卫（resume 不重复执行）
 - OTel 全链路追踪
 - WebSocket 实时推送
 """
-from typing import Optional
+from typing import Dict, Optional
 
 from langgraph.graph import StateGraph, END
 
@@ -250,6 +253,45 @@ def route_after_document_confirm(state: dict) -> str:
 
 
 # ============================================================
+# Entry Router（方案 B：intake 可选）
+# ============================================================
+
+def workflow_entry_node(state: dict) -> Dict:
+    """工作流入口路由器。
+
+    直接使用 state 中已规范化的 session_plan（创建时已通过
+    node_groups_to_plan / normalize_plan 处理），不再二次 normalize，
+    避免把 case_summary 强制加回。
+    """
+    plan = state.get("session_plan") or []
+    if not plan:
+        plan = normalize_plan(None)
+
+    if UserNode.CASE_SUMMARY in plan:
+        return {"next_action": "intake"}
+    if UserNode.STATUTE in plan:
+        return {"next_action": "statute_retrieval"}
+    if UserNode.CASE in plan:
+        return {"next_action": "case_search"}
+    if UserNode.DOCUMENT in plan:
+        return {"next_action": "document_generation"}
+    return {"next_action": "intake"}
+
+
+def route_from_entry(state: dict) -> str:
+    """entry router 的边映射：将 next_action 映射到目标节点名。"""
+    action = state.get("next_action", "intake")
+    mapping = {
+        "intake": "intake",
+        "statute_retrieval": "statute_retrieval",
+        "case_search": "case_search",
+        "document_generation": "document_generation",
+        "complete": "complete",
+    }
+    return mapping.get(action, "intake")
+
+
+# ============================================================
 # 构建 Graph
 # ============================================================
 
@@ -278,9 +320,29 @@ def build_graph() -> StateGraph:
     graph.add_node("complete", complete_node)
 
     # ============================================================
+    # 注册 Entry Router 节点（方案 B：intake 可选）
+    # ============================================================
+    graph.add_node("workflow_entry", workflow_entry_node)
+
+    # ============================================================
     # 设置入口
     # ============================================================
-    graph.set_entry_point("intake")
+    graph.set_entry_point("workflow_entry")
+
+    # ============================================================
+    # Entry Router 条件边
+    # ============================================================
+    graph.add_conditional_edges(
+        "workflow_entry",
+        route_from_entry,
+        {
+            "intake": "intake",
+            "statute_retrieval": "statute_retrieval",
+            "case_search": "case_search",
+            "document_generation": "document_generation",
+            "complete": "complete",
+        },
+    )
 
     # ============================================================
     # 条件边（路由）
@@ -472,7 +534,13 @@ class GraphExecutor:
 
             except Exception as e:
                 span.set_attribute("graph.error", str(e))
-                logger.error("Graph 执行异常", session_id=session_id, error=str(e))
+                error_msg = str(e) or repr(e)
+                logger.error(
+                    "Graph 执行异常",
+                    session_id=session_id,
+                    error=error_msg,
+                    exc_info=True,
+                )
                 raise
 
    
@@ -529,7 +597,13 @@ class GraphExecutor:
 
             except Exception as e:
                 span.set_attribute("graph.error", str(e))
-                logger.error("Graph 续跑异常", session_id=session_id, error=str(e))
+                error_msg = str(e) or repr(e)
+                logger.error(
+                    "Graph 续跑异常",
+                    session_id=session_id,
+                    error=error_msg,
+                    exc_info=True,
+                )
                 raise
 
     def _get_resume_node(self, current_phase: str, state: dict) -> str:

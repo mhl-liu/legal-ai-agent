@@ -3,7 +3,7 @@
 """
 
 # 文书类型判断
-DOCUMENT_TYPE_PROMPT = """你是法律文书专家。请根据以下案情信息，判断应该生成什么类型的法律文书。
+DOCUMENT_TYPE_PROMPT = """你是法律文书专家。系统仅生成法律意见书一种文书类型，直接返回 legal_opinion 即可。
 
 ## 案情信息：
 {case_summary}
@@ -14,19 +14,10 @@ DOCUMENT_TYPE_PROMPT = """你是法律文书专家。请根据以下案情信息
 ## 用户诉求：
 {user_request}
 
-## 可选文书类型：
-1. legal_opinion - 法律意见书（分析案情、给出法律建议）
-2. complaint - 起诉状（向法院提起诉讼）
-3. defense - 答辩状（被告回应原告诉讼）
-4. demand_letter - 律师函/催告函（正式书面通知对方）
-5. mediation - 调解申请书（申请调解）
-6. summary - 案情分析报告（综合分析，不涉及诉讼）
-
 ## 请以 JSON 格式输出：
 {{
-    "document_type": "类型代码",
-    "reason": "选择理由（30字以内）",
-    "suggested_types": ["建议的其他可选类型"]
+    "document_type": "legal_opinion",
+    "reason": "统一生成法律意见书"
 }}
 """
 

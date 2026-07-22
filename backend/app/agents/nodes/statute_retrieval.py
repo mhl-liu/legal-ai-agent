@@ -58,22 +58,40 @@ async def statute_retrieval_node(state: GraphState) -> Dict:
     法条检索节点
 
     流程：
-    1. 从 structured_case 提取信息
-    2. LLM 生成多个检索 query
-    3. 混合检索（语义 + BM25 + RRF）
-    4. LLM 相关性筛选
-    5. 格式化输出
+    1. 幂等守卫：已有检索结果且非补充检索模式时直接跳过
+    2. 从 structured_case 提取信息
+    3. LLM 生成多个检索 query
+    4. 混合检索（语义 + BM25 + RRF）
+    5. LLM 相关性筛选
+    6. 格式化输出
     """
     llm = get_llm("statute")
     messages = state.get("messages", [])
     structured_case = state.get("structured_case", {})
 
-    if not structured_case:
-        logger.warning("无案情信息，无法检索")
+    # 幂等守卫：已有检索结果且非补充检索模式时跳过
+    existing_statutes = state.get("retrieved_statutes", [])
+    is_supplement = state.get("next_action") == "retry_statute_with_supplement"
+    if existing_statutes and not is_supplement:
+        logger.info("法条检索已执行过，跳过重检索", count=len(existing_statutes))
         return {
-            "error": "案情信息为空，请先完成案情采集",
-            "next_action": "intake",
+            "current_phase": AgentPhase.STATUTE_RETRIEVAL.value,
+            "next_action": "statute_confirm",
         }
+
+    if not structured_case:
+        raw = state.get("raw_case_description", "")
+        if not raw and messages:
+            raw = messages[-1].get("content", "") or ""
+        if raw:
+            structured_case = {"summary": raw, "key_facts": [], "parties": {}}
+            logger.info("structured_case 缺失，从 raw_case_description 重建")
+        else:
+            logger.warning("无案情信息，无法检索")
+            return {
+                "error": "案情信息为空，请先完成案情采集",
+                "next_action": "skip_to_document",
+            }
 
     # ============================================================
     # Step 1: 生成检索 query

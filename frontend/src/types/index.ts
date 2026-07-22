@@ -23,6 +23,25 @@ export enum AgentPhase {
   COMPLETED = 'completed',                   // 咨询完成
 }
 
+// ============================================================
+// 节点组枚举（node_groups）— 前端 toggle 使用
+// 与后端 app.agents.plan.NodeGroup 一一对应
+// ============================================================
+
+export enum NodeGroup {
+  INTAKE = 'intake_group',           // 案情摘要组
+  STATUTE = 'statute_group',         // 法条搜索组
+  CASE = 'case_group',               // 案例搜索组
+  DOCUMENT = 'document_group',       // 法律文书组
+}
+
+export const NODE_GROUP_LABELS: Record<NodeGroup, { label: string; icon: string }> = {
+  [NodeGroup.INTAKE]:   { label: '案情摘要', icon: '📋' },
+  [NodeGroup.STATUTE]:  { label: '法条搜索', icon: '📜' },
+  [NodeGroup.CASE]:     { label: '案例搜索', icon: '📂' },
+  [NodeGroup.DOCUMENT]: { label: '法律文书', icon: '📄' },
+}
+
 // 阶段的中文名称和图标（用于 UI 展示）
 export const PHASE_META: Record<AgentPhase, { label: string; icon: string; order: number }> = {
   [AgentPhase.INTAKE]: { label: '案情采集', icon: '📝', order: 1 },
@@ -175,6 +194,7 @@ export interface Session {
   user_id: string
   ws_url: string                // WebSocket 连接路径
   created_at: string
+  quality_warning?: string      // 质量提示（软警告，不阻止执行）
 }
 
 /** 历史会话列表中的单条记录 */
@@ -199,4 +219,31 @@ export interface CompleteSummary {
   resolution: string            // 解决方案
   statutes_used?: string[]      // 引用的法条
   tags?: string[]
+}
+
+// ============================================================
+// WebSocket 消息类型（补充）
+// ============================================================
+
+/** 执行计划更新通知 */
+export interface PlanUpdatedMessage {
+  type: 'plan_updated'
+  plan: string[]
+  node_status: Record<string, string>
+  quality_warning: string
+}
+
+/** 质量提示通知 */
+export interface QualityWarningMessage {
+  type: 'quality_warning'
+  message: string
+}
+
+/** connected 消息补充字段 */
+export interface ConnectedMessage {
+  type: 'connected'
+  session_id: string
+  phase: string
+  message: string
+  quality_warning?: string
 }

@@ -23,6 +23,7 @@ from app.agents.prompts.case_prompts import (
     CASE_RELEVANCE_PROMPT,
     CASE_SUMMARY_PROMPT,
 )
+from app.agents.nodes.document_generation import _safe_json_parse
 
 logger = get_logger("case_search_node")
 
@@ -35,14 +36,37 @@ async def case_search_node(state: GraphState) -> Dict:
     structured_case = state.get("structured_case")
     retrieved_statutes = state.get("retrieved_statutes", [])
 
+    # 幂等守卫：已有检索结果且非补充检索模式时跳过
+    existing_cases = state.get("retrieved_cases", [])
+    is_supplement = state.get("next_action") == "retry_case_search"
+    if existing_cases and not is_supplement:
+        logger.info("案例检索已执行过，跳过重检索", count=len(existing_cases))
+        return {
+            "retrieved_cases": existing_cases,
+            "current_phase": "case_search",
+            "next_action": "case_confirm",
+        }
+
     # 检查前置条件
     if not structured_case:
-        logger.warning("无案情信息，无法检索案例")
-        return {
-            "retrieved_cases": [],
-            "current_phase": "case_search",
-            "next_action": "skip_to_document",
-        }
+        raw = state.get("raw_case_description", "")
+        if not raw:
+            user_msgs = [m for m in messages if m.get("role") == "user"]
+            raw = user_msgs[-1].get("content", "") if user_msgs else ""
+        if raw.strip():
+            structured_case = {
+                "summary": raw.strip(),
+                "case_type": "未分类",
+                "key_facts": [],
+                "parties": {},
+            }
+        else:
+            logger.warning("无案情信息，无法检索案例")
+            return {
+                "retrieved_cases": [],
+                "current_phase": "case_search",
+                "next_action": "skip_to_document",
+            }
 
     case_summary = structured_case.get("summary", "")
     case_type = structured_case.get("case_type", "未分类")
@@ -111,14 +135,23 @@ async def _generate_queries(
             {"role": "user", "content": prompt},
         ], temperature=0.5, max_tokens=300, json_mode=True)
 
-        result = json.loads(response.content)
-        queries = result.get("queries", [])
+        result = _safe_json_parse(response.content)
+        queries = result.get("queries", []) if result else []
+        # 清洗 query：去除空串、过长截断
+        queries = [q.strip()[:200] for q in queries if q and q.strip()]
+        if not queries:
+            raise ValueError("LLM 返回空 queries 列表")
         logger.debug("案例检索 query 生成", count=len(queries))
         return queries
 
     except Exception as e:
         logger.warning("Query 生成失败，使用案情摘要", error=str(e))
-        return [case_summary]
+        # 案情摘要本身也可以作为检索 query（即使不是最优 query）
+        if case_summary and case_summary.strip():
+            return [case_summary.strip()[:500]]
+        # 兜底：用案件类型 + 简短描述
+        fallback = f"{case_type} 案件 法律纠纷"
+        return [fallback]
 
 
 async def _search_cases(queries: List[str], case_summary: str) -> List[Dict]:
@@ -174,16 +207,19 @@ async def _evaluate_cases(llm, case_summary: str, cases: List[Dict]) -> List[Dic
                 {"role": "user", "content": prompt},
             ], temperature=0.1, max_tokens=300, json_mode=True)
 
-            result = json.loads(response.content)
+            result = _safe_json_parse(response.content)
 
-            evaluated.append({
-                **case,
-                "relevance_score": float(result.get("relevance_score", 0.5)),
-                "relevance_reason": result.get("relevance_reason", ""),
-                "reference_value": result.get("reference_value", ""),
-                "key_similarities": result.get("key_similarities", []),
-                "key_differences": result.get("key_differences", []),
-            })
+            if result:
+                evaluated.append({
+                    **case,
+                    "relevance_score": float(result.get("relevance_score", 0.5)),
+                    "relevance_reason": result.get("relevance_reason", ""),
+                    "reference_value": result.get("reference_value", ""),
+                    "key_similarities": result.get("key_similarities", []),
+                    "key_differences": result.get("key_differences", []),
+                })
+            else:
+                raise ValueError("JSON 解析返回空")
 
         except Exception as e:
             logger.warning("案例评估失败", title=case.get("title", "")[:20], error=str(e))

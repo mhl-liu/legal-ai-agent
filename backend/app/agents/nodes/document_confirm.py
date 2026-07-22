@@ -27,6 +27,15 @@ async def document_confirm_node(state: GraphState) -> Dict:
     if not isinstance(doc_score, (int, float)):
         doc_score = 0.0
 
+    # 已确认过的 idempotency 守卫：graph 从 END 重启后直接进入 complete，
+    # 避免重复展示文书、重复等待用户输入导致死循环。
+    if state.get("document_confirmed"):
+        return {
+            "document_confirmed": True,
+            "current_phase": "document_confirm",
+            "next_action": "proceed_to_complete",
+        }
+
     # 获取用户最新消息
     user_messages = [m for m in messages if m.get("role") == "user"]
 

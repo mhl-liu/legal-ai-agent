@@ -118,6 +118,7 @@ class GraphState(TypedDict, total=False):
     next_action: str  # 下一步动作（路由用）
     error: Optional[str]               # 错误信息
     auto_mode: bool                     # 自动模式（跳过中间确认）
+    quality_warning: Optional[str] = None  # 依赖守卫警告（如只选文书时提示先跑法条）
 
     # --- 统计 ---
     token_usage: Dict[str, int]         # 各节点 token 消耗
@@ -216,6 +217,7 @@ def create_initial_state(
         next_action="",
         error=None,
         auto_mode=auto_mode,
+        quality_warning=None,
 
         # 统计
         token_usage={},

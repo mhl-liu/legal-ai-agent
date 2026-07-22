@@ -20,13 +20,12 @@ class Settings(BaseSettings):
     # ============================================================
 
     # 默认 Provider
-    llm_default_provider: str = "groq"
+    llm_default_provider: str = "custom"
 
     # --- Provider: Groq ---
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
-    #"llama-3.3-70b-versatile"  "openai/gpt-oss-120b"
-    groq_model: str = "openai/gpt-oss-120b"
+    groq_model: str = "llama-3.3-70b-versatile"
 
     # --- Provider: OpenAI (ChatGPT) ---
     openai_api_key: str = ""
@@ -41,10 +40,16 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:14b"
 
-    # --- Provider: Custom (自训练模型) ---
-    custom_llm_url: str = ""
-    custom_llm_api_key: str = ""
-    custom_llm_model: str = ""
+    # --- Provider: stepfun (自训练模型) ---
+    stepfun_llm_url: str = "https://api.stepfun.com/v1"
+    stepfun_llm_api_key: str = ""
+    stepfun_llm_model: str = "step-3.5-flash"
+
+
+    # --- Provider: Custom (本地微调模型) ---
+    custom_llm_url: str = "http://localhost:8000/v1"
+    custom_llm_api_key: str = "EMPTY"
+    custom_llm_model: str = "/workspace/legal_finetune/models/Qwen2.5-7B-Legal-Expert"
 
     # ============================================================
     # Agent 级别模型分配
@@ -143,6 +148,7 @@ class Settings(BaseSettings):
             "openai": self.openai_model,
             "anthropic": self.anthropic_model,
             "ollama": self.ollama_model,
+            "stepfun": self.stepfun_llm_model,
             "custom": self.custom_llm_model,
         }
         return mapping.get(provider, self.groq_model)
@@ -157,6 +163,8 @@ class Settings(BaseSettings):
             return {"api_key": self.anthropic_api_key, "base_url": None}
         elif provider == "ollama":
             return {"api_key": "ollama", "base_url": self.ollama_base_url}
+        elif provider == "stepfun":
+            return {"api_key": self.stepfun_llm_api_key, "base_url": self.stepfun_llm_url}
         elif provider == "custom":
             return {"api_key": self.custom_llm_api_key, "base_url": self.custom_llm_url}
         else:

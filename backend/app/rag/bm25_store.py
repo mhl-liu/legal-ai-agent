@@ -12,6 +12,7 @@ BM25 关键词检索
   模块级函数（build_index / search / save_to_redis / load_from_redis /
   is_ready），保证现有依赖模块（routes / graphs / executors 等）无需改动。
 """
+import asyncio
 import json
 import re
 import threading
@@ -279,6 +280,41 @@ def load_from_redis(redis_client) -> bool:
 
 def is_ready() -> bool:
     return _store.is_ready()
+
+
+async def ensure_loaded(redis_client) -> bool:
+    """若索引未构建，尝试从 Redis 加载（启动时调用）。
+
+    直接检测返回值是否为 coroutine，不依赖 inspect.iscoroutinefunction，
+    避免某些 Redis 客户端包装导致检测失效。
+    """
+    if _store.is_ready():
+        return True
+    if redis_client is None:
+        return False
+    try:
+        data = redis_client.get(_REDIS_KEY)
+        if asyncio.iscoroutine(data):
+            data = await data
+        if not data:
+            logger.info("Redis 中无 BM25 数据")
+            return False
+        payload = json.loads(data)
+        if isinstance(payload, dict) and "documents" in payload:
+            documents = payload["documents"]
+            tokenized_corpus = payload.get("tokenized_corpus")
+            if tokenized_corpus and len(tokenized_corpus) == len(documents):
+                _store._build_from_tokens(documents, tokenized_corpus)
+                logger.info("从 Redis 加载 BM25 索引成功（使用缓存分词）", count=len(documents))
+            else:
+                _store.build_index(documents)
+        else:
+            _store.build_index(payload)
+        logger.info("从 Redis 加载 BM25 索引成功", count=len(_store._documents))
+        return True
+    except Exception as e:
+        logger.error("BM25 自动加载失败", error=e)
+        return False
 
 
 

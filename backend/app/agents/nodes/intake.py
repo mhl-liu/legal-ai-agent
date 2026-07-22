@@ -25,9 +25,27 @@ from app.api import websocket_notifier
 logger = get_logger("intake_node")
 
 SCORE_THRESHOLD = 70
-# 硬性最大追问轮次守卫：防止无限循环（Bug 4）。
-# 达到该轮次后，无论评分是否达标，都强制生成摘要并进入 human_confirm。
 MAX_INTAKE_ROUNDS = 5
+
+# 中文/英文句子结束标点
+_SENTENCE_END_RE = __import__("re").compile(r"[。！？…\.\!\?]+[\”\"'\)\]\s]*$")
+
+
+def _ensure_complete_sentence(text: str) -> str:
+    """确保 LLM 输出以完整句子结尾，避免 max_tokens 截断导致的半句话。
+
+    若末尾无结束标点，则回退到最后一个结束标点处截断。
+    """
+    text = text.rstrip()
+    if not text:
+        return text
+    if _SENTENCE_END_RE.search(text):
+        return text
+    # 未以句末标点结尾 → 回退到最后一个句末标点
+    for i in range(len(text) - 1, -1, -1):
+        if text[i] in "。！？….!?":
+            return text[: i + 1]
+    return text
 
 
 @trace_agent_node("intake")
@@ -161,9 +179,22 @@ async def _generate_followup(llm, state: GraphState) -> Dict:
     response = await llm.chat([
         {"role": "system", "content": INTAKE_SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
-    ], temperature=0.7, max_tokens=500)
+    ], temperature=0.7, max_tokens=800)
 
     followup_question = (response.content or "").strip()
+    original_length = len(followup_question)
+
+    # 防止 max_tokens 截断导致半句话：若末尾无句末标点，回退到上一句末标点
+    if followup_question:
+        followup_question = _ensure_complete_sentence(followup_question)
+        if len(followup_question) < original_length:
+            logger.warning(
+                "追问被截断，已回退到完整句子",
+                round=retry_count,
+                original=original_length,
+                trimmed=len(followup_question),
+                session_id=state.get("session_id", ""),
+            )
 
     # Bug 3 修复：LLM 在高 token / 解析异常时可能返回空字符串。
     # 若追问为空，则达到最大轮次时直接转入摘要，否则回退到一个标准、
@@ -215,6 +246,46 @@ async def _generate_followup(llm, state: GraphState) -> Dict:
     }
 
 
+def _parse_summary_response(raw_content: str) -> dict:
+    """解析 LLM 返回的摘要 JSON，处理各种异常格式。"""
+    cleaned = (raw_content or "").strip()
+
+    # 去除 Markdown code block 包裹
+    if cleaned.startswith("```"):
+        cleaned = cleaned.split("\n", 1)[-1]
+    if cleaned.endswith("```"):
+        cleaned = cleaned.rsplit("\n", 1)[0]
+    cleaned = cleaned.strip()
+
+    if not cleaned:
+        return {}
+
+    try:
+        result = json.loads(cleaned)
+    except json.JSONDecodeError:
+        # 尝试提取首个 {...} 块
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            try:
+                result = json.loads(cleaned[start : end + 1])
+            except json.JSONDecodeError:
+                return {}
+        else:
+            return {}
+
+    if not isinstance(result, dict):
+        return {}
+
+    return {
+        "summary": (result.get("summary") or "").strip(),
+        "case_type": (result.get("case_type") or "未分类").strip(),
+        "key_facts": result.get("key_facts") or [],
+        "parties": result.get("parties") or {},
+        "missing_info": result.get("missing_info") or [],
+    }
+
+
 async def _generate_summary(llm, state: GraphState) -> Dict:
     """生成案情摘要"""
     messages = state.get("messages", [])
@@ -224,30 +295,42 @@ async def _generate_summary(llm, state: GraphState) -> Dict:
         conversation_history=conversation_history,
     )
 
+    # 第一轮：使用 json_mode 强约束
     response = await llm.chat([
         {"role": "system", "content": "你是法律案情分析专家，请严格以 JSON 格式输出。"},
         {"role": "user", "content": prompt},
-    ], temperature=0.3, max_tokens=1000, json_mode=True)
+    ], temperature=0.3, max_tokens=1200, json_mode=True)
 
-    # 解析 JSON
-    try:
-        result = json.loads(response.content)
+    structured_case = _parse_summary_response(response.content)
+
+    # 若 json_mode 返回空摘要（某些模型在 json_object 模式下可能输出空），
+    # 降级为非 json_mode 重试，并在 prompt 中显式要求 JSON 字符串。
+    if not structured_case.get("summary"):
+        logger.warning(
+            "摘要 json_mode 返回空内容，降级重试",
+            session_id=state.get("session_id", ""),
+        )
+        response = await llm.chat([
+            {"role": "system", "content": "你是法律案情分析专家。请只输出 JSON，不要输出其他内容。"},
+            {"role": "user", "content": prompt},
+        ], temperature=0.3, max_tokens=1200)
+        structured_case = _parse_summary_response(response.content)
+
+    # 兜底：若仍然为空，用原始对话拼装摘要
+    if not structured_case.get("summary"):
+        user_messages = [m["content"] for m in messages if m["role"] == "user"]
+        raw_description = "\n".join(user_messages).strip()
         structured_case = {
-            "summary": result.get("summary", ""),
-            "case_type": result.get("case_type", "未分类"),
-            "key_facts": result.get("key_facts", []),
-            "parties": result.get("parties", {}),
-            "missing_info": result.get("missing_info", []),
-        }
-    except json.JSONDecodeError:
-        logger.warning("摘要 JSON 解析失败，使用原始文本")
-        structured_case = {
-            "summary": response.content,
+            "summary": raw_description or "（用户未提供有效案情信息）",
             "case_type": "未分类",
             "key_facts": [],
             "parties": {},
             "missing_info": [],
         }
+        logger.warning(
+            "摘要生成失败，使用原始对话兜底",
+            session_id=state.get("session_id", ""),
+        )
 
     logger.info(
         "案情摘要生成",

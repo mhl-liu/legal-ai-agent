@@ -65,8 +65,8 @@ def _create_llm(config: dict) -> BaseLLM:
     """根据配置创建 LLM 实例"""
     provider = config["provider"]
 
-    if provider in ("groq", "openai", "deepseek", "custom"):
-        # 所有 OpenAI 兼容的 Provider 都用 OpenAIProvider
+    if provider in ("groq", "openai", "deepseek", "custom", "stepfun"):
+        # 所有 OpenAI 兼容的 Provider（含 StepFun）都用 OpenAIProvider
         return OpenAIProvider(
             model=config["model"],
             api_key=config["api_key"],
@@ -88,7 +88,7 @@ def _create_llm(config: dict) -> BaseLLM:
     else:
         raise ValueError(
             f"未知的 LLM Provider: {provider}\n"
-            f"支持的 Provider: groq, openai, anthropic, ollama, deepseek, custom"
+            f"支持的 Provider: groq, openai, anthropic, ollama, deepseek, stepfun, custom"
         )
 
 

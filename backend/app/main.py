@@ -22,6 +22,18 @@ async def lifespan(app: FastAPI):
     await redis_service.connect()
     await db_service.connect()
     await milvus_service.connect()
+
+    # 尝试从 Redis 加载 BM25 索引（避免重启后丢失）
+    try:
+        from app.rag.bm25_store import ensure_loaded
+        loaded = await ensure_loaded(redis_service.client)
+        if loaded:
+            print("✓ BM25 索引已从 Redis 恢复")
+        else:
+            print("⚠ BM25 索引未就绪（请运行 scripts/index_laws.py 初始化）")
+    except Exception as e:
+        print(f"⚠ BM25 索引加载失败: {e}")
+
     print("✅ All services connected successfully")
     yield
     await redis_service.disconnect()

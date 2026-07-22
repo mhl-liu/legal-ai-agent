@@ -9,7 +9,7 @@ WebSocket 通知助手 - Phase 3
 3. send_message - 普通消息推送
 4. send_error - 错误消息推送
 """
-from typing import Dict, Optional, Any
+from typing import Dict, Optional, Any, List
 from app.core.logging import get_logger
 
 logger = get_logger("websocket_notifier")
@@ -176,11 +176,6 @@ async def send_processing(
 ):
     """
     发送处理中通知
-    
-    Args:
-        session_id: 会话 ID
-        phase: 当前阶段
-        message: 处理消息
     """
     if not _manager or not _manager.is_connected(session_id):
         logger.debug(f"WebSocket 未连接，跳过 processing 通知: {session_id}")
@@ -196,6 +191,59 @@ async def send_processing(
             "发送处理中通知",
             session_id=session_id,
             phase=phase,
+            message=message,
         )
     except Exception as e:
         logger.warning(f"发送 processing 失败: {e}", session_id=session_id)
+
+
+async def send_plan_updated(
+    session_id: str,
+    plan: List[str],
+    node_status: Dict[str, str],
+    quality_warning: str,
+):
+    """
+    发送执行计划更新通知（运行时 toggle_plan 后推送）
+    """
+    if not _manager or not _manager.is_connected(session_id):
+        return
+    
+    try:
+        await _manager.send_json(session_id, {
+            "type": "plan_updated",
+            "plan": plan,
+            "node_status": node_status,
+            "quality_warning": quality_warning,
+        })
+        logger.info(
+            "发送计划更新通知",
+            session_id=session_id,
+            plan=plan,
+        )
+    except Exception as e:
+        logger.warning(f"发送 plan_updated 失败: {e}", session_id=session_id)
+
+
+async def send_quality_warning(
+    session_id: str,
+    warning: str,
+):
+    """
+    发送质量提示通知（软警告，不阻止执行）
+    """
+    if not _manager or not _manager.is_connected(session_id):
+        return
+    
+    try:
+        await _manager.send_json(session_id, {
+            "type": "quality_warning",
+            "message": warning,
+        })
+        logger.info(
+            "发送质量提示",
+            session_id=session_id,
+            warning=warning,
+        )
+    except Exception as e:
+        logger.warning(f"发送 quality_warning 失败: {e}", session_id=session_id)

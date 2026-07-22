@@ -25,6 +25,7 @@ export type ClientMessage =
     | ClientTextMessage
     | ClientConfirmMessage
     | ClientFeedbackMessage
+    | ClientTogglePlanMessage
     | ClientPingMessage
 
 /** 用户发送文本消息 */
@@ -62,6 +63,12 @@ export interface ClientFeedbackMessage {
     comment: string               // 文字评价
 }
 
+/** 用户动态修改执行计划（node_groups toggle） */
+export interface ClientTogglePlanMessage {
+    type: 'toggle_plan'
+    node_groups: string[]          // 前端勾选的 node_group 列表
+}
+
 /** 心跳 ping */
 export interface ClientPingMessage {
     type: 'ping'
@@ -84,6 +91,8 @@ export type ServerMessage =
     | ServerErrorMessage
     | ServerPongMessage
     | ServerFeedbackReceivedMessage
+    | ServerPlanUpdatedMessage
+    | ServerQualityWarningMessage
 
 /** 连接成功确认 */
 export interface ServerConnectedMessage {
@@ -91,6 +100,7 @@ export interface ServerConnectedMessage {
     session_id: string            // 会话 ID
     phase: AgentPhase             // 当前阶段
     message: string               // 欢迎消息
+    quality_warning?: string      // 质量提示（可选）
 }
 
 /** 正在处理中（显示 loading） */
@@ -167,5 +177,19 @@ export interface ServerPongMessage {
 /** 反馈已收到确认 */
 export interface ServerFeedbackReceivedMessage {
     type: 'feedback_received'
+    message: string
+}
+
+/** 执行计划更新通知（toggle_plan 后后端推送） */
+export interface ServerPlanUpdatedMessage {
+    type: 'plan_updated'
+    plan: string[]
+    node_status: Record<string, string>
+    quality_warning: string
+}
+
+/** 质量提示通知 */
+export interface ServerQualityWarningMessage {
+    type: 'quality_warning'
     message: string
 }

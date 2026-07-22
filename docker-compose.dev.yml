@@ -22,6 +22,8 @@ services:
       - ./backend/app:/app/app           # 代码热更新
       - ./backend/scripts:/app/scripts   # 脚本
       - ./backend/data:/app/data         # 法条文档
+      - ./backend/alembic.ini:/app/alembic.ini  # alembic 配置
+      - ./backend/alembic:/app/alembic   # alembic migration 脚本
       - ./models:/app/models
       - model_cache:/root/.cache         # 模型缓存（持久化，避免重复下载）
     env_file:

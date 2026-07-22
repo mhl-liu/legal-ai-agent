@@ -137,7 +137,7 @@ async def test_insert_data():
                 current_phase="intake",
                 intake_score=75,
                 document_score=0.0,
-                session_metadata={"test": "data"}
+                session_meta={"test": "data"}
             )
             session.add(test_session)
             await session.commit()

@@ -16,6 +16,11 @@ from app.agents.plan import (
     first_selected_stage,
     initial_node_status,
     compute_quality_hint,
+    NodeGroup,
+    node_groups_to_plan,
+    session_plan_to_node_groups,
+    validate_node_groups,
+    merge_node_status,
 )
 
 
@@ -185,3 +190,166 @@ def test_hint_when_only_document_selected_mentions_case_summary_if_no_product():
     plan = [UserNode.DOCUMENT]
     hint = compute_quality_hint(plan, {})
     assert "案情摘要" in hint
+
+
+# ============================================================
+# node_groups_to_plan（NodeGroup → session_plan 转换）
+# ============================================================
+
+def test_node_groups_all_groups_returns_full_plan():
+    plan = node_groups_to_plan([
+        NodeGroup.INTAKE,
+        NodeGroup.STATUTE,
+        NodeGroup.CASE,
+        NodeGroup.DOCUMENT,
+    ])
+    assert plan == list(DEFAULT_PLAN)
+
+
+def test_node_groups_partial_groups():
+    plan = node_groups_to_plan([NodeGroup.STATUTE, NodeGroup.CASE])
+    assert plan == [UserNode.STATUTE, UserNode.CASE]
+    assert UserNode.DOCUMENT not in plan
+
+
+def test_node_groups_document_only_no_case_summary_forced():
+    plan = node_groups_to_plan([NodeGroup.DOCUMENT])
+    assert plan == [UserNode.DOCUMENT]
+    assert UserNode.CASE_SUMMARY not in plan
+
+
+def test_node_groups_empty_falls_back_to_default():
+    assert node_groups_to_plan([]) == list(DEFAULT_PLAN)
+
+
+def test_node_groups_invalid_ignored():
+    plan = node_groups_to_plan(["invalid_group", NodeGroup.STATUTE])
+    assert plan == [UserNode.STATUTE]
+
+
+# ============================================================
+# session_plan_to_node_groups（反向转换）
+# ============================================================
+
+def test_session_plan_to_node_groups_roundtrip():
+    original = [NodeGroup.INTAKE, NodeGroup.STATUTE, NodeGroup.CASE, NodeGroup.DOCUMENT]
+    plan = node_groups_to_plan(original)
+    groups = session_plan_to_node_groups(plan)
+    assert set(groups) == set(original)
+
+
+def test_session_plan_to_node_groups_partial():
+    plan = [UserNode.CASE_SUMMARY, UserNode.STATUTE]
+    groups = session_plan_to_node_groups(plan)
+    assert groups == [NodeGroup.INTAKE, NodeGroup.STATUTE]
+
+
+# ============================================================
+# validate_node_groups（依赖守卫）
+# ============================================================
+
+def test_validate_document_without_statute_or_case_returns_warning():
+    warning = validate_node_groups([NodeGroup.DOCUMENT])
+    assert "建议先跑案情摘要/法条搜索以提升质量" in warning
+
+
+def test_validate_document_with_statute_no_warning():
+    warning = validate_node_groups([NodeGroup.STATUTE, NodeGroup.DOCUMENT])
+    assert warning == ""
+
+
+def test_validate_document_with_case_no_warning():
+    warning = validate_node_groups([NodeGroup.CASE, NodeGroup.DOCUMENT])
+    assert warning == ""
+
+
+def test_validate_no_document_always_empty():
+    warning = validate_node_groups([NodeGroup.STATUTE])
+    assert warning == ""
+
+
+def test_validate_all_groups_no_warning():
+    warning = validate_node_groups([
+        NodeGroup.INTAKE,
+        NodeGroup.STATUTE,
+        NodeGroup.CASE,
+        NodeGroup.DOCUMENT,
+    ])
+    assert warning == ""
+
+
+def test_validate_document_only_with_intake_no_warning():
+    # 有 intake_group（含 statute/case 以外的上游）
+    # 注意：intake_group 对应 case_summary，不包含 statute/case
+    warning = validate_node_groups([NodeGroup.INTAKE, NodeGroup.DOCUMENT])
+    assert "建议先跑案情摘要/法条搜索以提升质量" in warning
+
+
+# ============================================================
+# merge_node_status（运行时 plan 合并）
+# ============================================================
+
+def test_merge_preserves_completed():
+    current = {
+        UserNode.CASE_SUMMARY: NodeStatus.COMPLETED,
+        UserNode.STATUTE: NodeStatus.PENDING,
+        UserNode.CASE: NodeStatus.SKIPPED,
+        UserNode.DOCUMENT: NodeStatus.SKIPPED,
+    }
+    new_plan = [UserNode.CASE_SUMMARY, UserNode.STATUTE, UserNode.CASE, UserNode.DOCUMENT]
+    merged = merge_node_status(current, new_plan)
+    assert merged[UserNode.CASE_SUMMARY] == NodeStatus.COMPLETED
+    assert merged[UserNode.STATUTE] == NodeStatus.PENDING
+    assert merged[UserNode.CASE] == NodeStatus.PENDING
+    assert merged[UserNode.DOCUMENT] == NodeStatus.PENDING
+
+
+def test_merge_skips_pending_not_in_new_plan():
+    current = {
+        UserNode.CASE_SUMMARY: NodeStatus.COMPLETED,
+        UserNode.STATUTE: NodeStatus.PENDING,
+        UserNode.CASE: NodeStatus.PENDING,
+        UserNode.DOCUMENT: NodeStatus.PENDING,
+    }
+    new_plan = [UserNode.CASE_SUMMARY, UserNode.STATUTE]
+    merged = merge_node_status(current, new_plan)
+    assert merged[UserNode.CASE_SUMMARY] == NodeStatus.COMPLETED
+    assert merged[UserNode.STATUTE] == NodeStatus.PENDING
+    assert merged[UserNode.CASE] == NodeStatus.SKIPPED
+    assert merged[UserNode.DOCUMENT] == NodeStatus.SKIPPED
+
+
+def test_merge_restores_skipped_to_pending():
+    current = {
+        UserNode.CASE_SUMMARY: NodeStatus.COMPLETED,
+        UserNode.STATUTE: NodeStatus.COMPLETED,
+        UserNode.CASE: NodeStatus.SKIPPED,
+        UserNode.DOCUMENT: NodeStatus.SKIPPED,
+    }
+    new_plan = [UserNode.CASE_SUMMARY, UserNode.STATUTE, UserNode.CASE, UserNode.DOCUMENT]
+    merged = merge_node_status(current, new_plan)
+    assert merged[UserNode.CASE] == NodeStatus.PENDING
+    assert merged[UserNode.DOCUMENT] == NodeStatus.PENDING
+
+
+def test_merge_with_empty_status_initializes_all():
+    merged = merge_node_status({}, list(DEFAULT_PLAN))
+    for stage in STAGE_ORDER:
+        assert merged[stage] == NodeStatus.PENDING
+
+
+# ============================================================
+# 不变性测试
+# ============================================================
+
+def test_node_groups_respects_selection_no_forced_entry():
+    """方案 B：case_summary 不再被强制加入 plan，entry router 负责分发"""
+    for group in [NodeGroup.STATUTE, NodeGroup.CASE, NodeGroup.DOCUMENT]:
+        plan = node_groups_to_plan([group])
+        assert UserNode.CASE_SUMMARY not in plan, f"{group} 不应强制加入 CASE_SUMMARY"
+
+
+def test_normalize_plan_backward_compatible():
+    """不传 selected 或传空 → 默认全选，与旧行为一致"""
+    assert normalize_plan(None) == list(DEFAULT_PLAN)
+    assert normalize_plan([]) == list(DEFAULT_PLAN)

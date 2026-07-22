@@ -54,7 +54,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
     if not legal_document:
         logger.warning("无文书可评分")
         return {
-            "doc_score": 0,
+            "document_score": 0,
             "current_phase": "document_scoring",
             "next_action": "error",
         }
@@ -85,6 +85,16 @@ async def document_scoring_node(state: GraphState) -> Dict:
         session_id=state.get("session_id"),
     )
 
+    # 文书内容为空，直接通过评分，避免对空内容发起无效 LLM 调用
+    if not document_content.strip():
+        logger.warning("文书内容为空，跳过评分直接通过")
+        return {
+            "document_score": 7.0,
+            "doc_feedback": "",
+            "current_phase": "document_scoring",
+            "next_action": "document_confirm",
+        }
+
     prompt = DOCUMENT_SCORING_PROMPT.format(
         document_content=document_content[:3000],
         case_summary=case_summary,
@@ -105,7 +115,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
         if not result:
             logger.warning("评分 JSON 解析失败，默认通过")
             return {
-                "doc_score": 7.0,
+                "document_score": 7.0,
                 "doc_feedback": "",
                 "current_phase": "document_scoring",
                 "next_action": "document_confirm",
@@ -135,7 +145,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 
         if is_pass:
             return {
-                "doc_score": overall_score,
+                "document_score": overall_score,
                 "doc_feedback": "",
                 "doc_scoring_detail": result,
                 "current_phase": "document_scoring",
@@ -144,7 +154,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
         else:
             logger.info("文书评分未通过，将重新生成", score=overall_score)
             return {
-                "doc_score": overall_score,
+                "document_score": overall_score,
                 "doc_feedback": feedback + "\n改进建议：" + "；".join(suggestions) if suggestions else feedback,
                 "doc_retry_count": doc_retry_count + 1,
                 "current_phase": "document_scoring",
@@ -154,7 +164,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
     except Exception as e:
         logger.error("文书评分异常", error=str(e))
         return {
-            "doc_score": 6.0,
+            "document_score": 6.0,
             "doc_feedback": "",
             "current_phase": "document_scoring",
             "next_action": "document_confirm",
@@ -181,7 +191,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 # 3. 评分不通过 → 带反馈重新生成
 #
 # 输入：generated_document
-# 输出：doc_score, doc_feedback, next_action
+# 输出：document_score, doc_feedback, next_action
 # """
 # import json
 # from typing import Dict
@@ -209,7 +219,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 #     if not generated_document:
 #         logger.warning("无文书可评分")
 #         return {
-#             "doc_score": 0,
+#             "document_score": 0,
 #             "current_phase": "document_scoring",
 #             "next_action": "error",
 #         }
@@ -269,7 +279,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 #
 #         if is_pass:
 #             return {
-#                 "doc_score": overall_score,
+#                 "document_score": overall_score,
 #                 "doc_feedback": "",
 #                 "doc_scoring_detail": result,
 #                 "current_phase": "document_scoring",
@@ -279,7 +289,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 #             # 不通过，带反馈重新生成
 #             logger.info("文书评分未通过，将重新生成", score=overall_score)
 #             return {
-#                 "doc_score": overall_score,
+#                 "document_score": overall_score,
 #                 "doc_feedback": feedback + "\n改进建议：" + "；".join(suggestions),
 #                 "doc_retry_count": doc_retry_count + 1,
 #                 "current_phase": "document_scoring",
@@ -290,7 +300,7 @@ async def document_scoring_node(state: GraphState) -> Dict:
 #         logger.error("文书评分异常", error=str(e))
 #         # 评分失败，默认通过（不阻塞流程）
 #         return {
-#             "doc_score": 6.0,
+#             "document_score": 6.0,
 #             "doc_feedback": "",
 #             "current_phase": "document_scoring",
 #             "next_action": "document_confirm",

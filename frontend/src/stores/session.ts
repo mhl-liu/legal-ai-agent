@@ -71,6 +71,10 @@ export const useSessionStore = defineStore('session', () => {
     const isCompleted = ref(false)              // 会话是否已完成
     const completeSummary = ref<CompleteSummary | null>(null)  // 完成摘要
 
+    // --- 执行计划与质量提示 ---
+    const qualityWarning = ref('')              // 质量提示（软警告）
+    const nodeStatus = ref<Record<string, string>>({})  // 各 stage 执行状态（pending/running/completed/skipped）
+
     // ============================================================
     // 计算属性
     // 基于状态自动计算的值，组件直接使用
@@ -114,22 +118,17 @@ export const useSessionStore = defineStore('session', () => {
     /**
      * 创建新会话并连接 WebSocket
      *
-     * 调用流程：
-     * 1. POST /api/sessions/ → 获取 session_id
-     * 2. wsManager.connect(session_id) → 建立 WebSocket
-     * 3. 等待 'connected' 消息 → 显示欢迎语
+     * @param uid - 用户 ID（可选，游客模式不传）
+     * @param nodeGroups - 用户勾选的节点组列表（可选）
      */
-    async function createSession(uid?: string) {
+    async function createSession(uid?: string, nodeGroups?: string[]) {
         try {
-            // 重置状态
             _reset()
 
-            // 创建会话
-            const session = await sessionApi.create(uid)
+            const session = await sessionApi.create(uid, nodeGroups)
             sessionId.value = session.session_id
             userId.value = session.user_id
 
-            // 建立 WebSocket 连接
             _setupWebSocket()
             wsManager.connect(session.session_id)
         } catch (e) {
@@ -223,7 +222,7 @@ export const useSessionStore = defineStore('session', () => {
      * 空闲判定：收到新的 confirm_request（pendingConfirm 再次出现），
      * 或进入了下一阶段 / 完成 / 报错（isProcessing 归位且不再流式）。
      */
-    function _waitForConfirmRound(prevPhase: string, timeoutMs = 30000): Promise<void> {
+    function _waitForConfirmRound(prevPhase: string, timeoutMs = 60000): Promise<void> {
         return new Promise((resolve, reject) => {
             const start = Date.now()
             const timer = setInterval(() => {
@@ -314,6 +313,20 @@ export const useSessionStore = defineStore('session', () => {
     }
 
     /**
+     * 动态修改执行计划（node_groups toggle）
+     *
+     * 发送 toggle_plan 消息给后端，后端验证安全窗口后更新 session_plan。
+     *
+     * @param nodeGroups - 前端勾选的节点组列表
+     */
+    function togglePlan(nodeGroups: string[]) {
+        wsManager.send({
+            type: 'toggle_plan',
+            node_groups: nodeGroups,
+        } as any)
+    }
+
+    /**
      * 断开连接并重置状态
      */
     function disconnect() {
@@ -371,6 +384,12 @@ export const useSessionStore = defineStore('session', () => {
                     break
                 case 'feedback_received':
                     // 不需要特殊处理
+                    break
+                case 'quality_warning':
+                    _handleQualityWarning(msg)
+                    break
+                case 'plan_updated':
+                    _handlePlanUpdated(msg)
                     break
                 default:
                     console.warn('[session] Unknown WS event type:', (msg as any).type)
@@ -529,6 +548,38 @@ export const useSessionStore = defineStore('session', () => {
         })
     }
 
+    /**
+     * 处理 'quality_warning' 消息
+     * 质量提示（软警告），展示为系统消息
+     */
+    function _handleQualityWarning(msg: any) {
+        qualityWarning.value = msg.message
+        messages.value.push({
+            id: `warning_${Date.now()}`,
+            role: 'system',
+            content: msg.message,
+            timestamp: new Date().toISOString(),
+            metadata: { isWarning: true },
+        })
+    }
+
+    /**
+     * 处理 'plan_updated' 消息
+     * 执行计划更新后同步 node_status
+     */
+    function _handlePlanUpdated(msg: any) {
+        nodeStatus.value = msg.node_status || {}
+        qualityWarning.value = msg.quality_warning || ''
+        if (msg.quality_warning) {
+            messages.value.push({
+                id: `plan_${Date.now()}`,
+                role: 'system',
+                content: `🔄 执行计划已更新：${msg.quality_warning || '无变更提示'}`,
+                timestamp: new Date().toISOString(),
+            })
+        }
+    }
+
     // ============================================================
     // 工具方法
     // ============================================================
@@ -551,6 +602,8 @@ export const useSessionStore = defineStore('session', () => {
         docScore.value = 0
         isCompleted.value = false
         completeSummary.value = null
+        qualityWarning.value = ''
+        nodeStatus.value = {}
     }
 
     // ============================================================
@@ -577,6 +630,8 @@ export const useSessionStore = defineStore('session', () => {
         docScore,
         isCompleted,
         completeSummary,
+        qualityWarning,
+        nodeStatus,
 
         // 计算属性
         isConnected,
@@ -593,6 +648,7 @@ export const useSessionStore = defineStore('session', () => {
         sendConfirm,
         submitRetrievalConfirm,
         sendFeedback,
+        togglePlan,
         disconnect,
     }
 })

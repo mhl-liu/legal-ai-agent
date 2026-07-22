@@ -140,6 +140,18 @@ async def document_generation_node(state: GraphState) -> Dict:
             "next_action": "force_pass",
         }
 
+    # 幂等守卫：已有文书且无修改反馈时跳过重生成
+    existing_doc = state.get("legal_document")
+    is_retry = bool(doc_feedback) or doc_retry_count > 0
+    if existing_doc and not is_retry:
+        logger.info("文书已生成过，跳过重生成", doc_type=existing_doc.get("type", ""))
+        return {
+            "legal_document": existing_doc,
+            "document_type": existing_doc.get("type", state.get("document_type", "")),
+            "current_phase": "document_generation",
+            "next_action": "document_scoring",
+        }
+
     case_summary = structured_case.get("summary", "")
     case_type = structured_case.get("case_type", "未分类")
     key_facts = structured_case.get("key_facts", [])
@@ -271,14 +283,7 @@ async def _determine_document_type(llm, case_summary: str, case_type: str, state
     except Exception as e:
         logger.warning("文书类型判断失败，默认法律意见书", error=str(e))
 
-    # 降级：根据关键词判断
-    messages_text = " ".join(m.get("content", "") for m in messages if m.get("role") == "user")
-    if "起诉" in messages_text or "诉讼" in messages_text:
-        return "complaint"
-    elif "律师函" in messages_text or "催告" in messages_text:
-        return "demand_letter"
-    elif "分析" in messages_text or "报告" in messages_text:
-        return "summary"
+    # 固定生成法律意见书，不判断其他文书类型
     return "legal_opinion"
 
 
@@ -344,7 +349,7 @@ async def _generate_document(llm, doc_type: str, context: Dict, feedback: str = 
         prompt += f"\n\n## ⚠️ 上一版反馈（请针对性改进）：\n{feedback}"
 
     try:
-        # 不用 json_mode，手动解析
+        # 第一轮：完整 prompt
         response = await llm.chat([
             {"role": "system", "content": "你是资深法律文书撰写专家。请直接输出 JSON 格式，不要添加 ```json 标记或其他文字。"},
             {"role": "user", "content": prompt},
@@ -352,25 +357,55 @@ async def _generate_document(llm, doc_type: str, context: Dict, feedback: str = 
 
         document = _safe_json_parse(response.content)
 
-        if document:
+        # 若 content 为空（推理模型 token 耗尽等情况），降级重试：截断上下文后重试
+        if not document or not document.get("content"):
+            if not response.content.strip():
+                logger.warning(
+                    "文书生成返回空内容，降级截断上下文重试",
+                    doc_type=doc_type,
+                    session_id=context.get("session_id", ""),
+                )
+                # 截断 statutes / cases 后重试
+                slim_context = {
+                    **context,
+                    "statutes": (context.get("statutes") or "暂无相关法条")[:500],
+                    "cases": (context.get("cases") or "暂无参考案例")[:500],
+                }
+                slim_prompt = prompt_template.format(**slim_context)
+                if feedback:
+                    slim_prompt += f"\n\n## ⚠️ 上一版反馈（请针对性改进）：\n{feedback}"
+
+                response = await llm.chat([
+                    {"role": "system", "content": "你是资深法律文书撰写专家。请直接输出 JSON 格式，不要添加 ```json 标记或其他文字。"},
+                    {"role": "user", "content": slim_prompt},
+                ], temperature=0.5, max_tokens=3000)
+
+                document = _safe_json_parse(response.content)
+
+        # 仍然失败：用原始文本兜底，保证 content 非空
+        if not document:
+            logger.warning("文书 JSON 解析失败，使用原始文本")
+            document = {
+                "title": f"法律文书 - {doc_type}",
+                "content": response.content or "（文书生成失败，请稍后重试或联系人工咨询。）",
+                "type": doc_type,
+            }
+        else:
             if "content" not in document:
-                document["content"] = response.content
+                document["content"] = response.content or "（文书生成失败，请稍后重试或联系人工咨询。）"
             if "title" not in document:
                 document["title"] = f"法律文书 - {doc_type}"
             document["type"] = doc_type
-            return document
 
-        # JSON 解析完全失败，把原始文本作为 content
-        logger.warning("文书 JSON 解析失败，使用原始文本")
-        return {
-            "title": f"法律文书 - {doc_type}",
-            "content": response.content,
-            "type": doc_type,
-        }
+        return document
 
     except Exception as e:
         logger.error("文书生成异常", error=str(e))
-        return None
+        return {
+            "title": f"法律文书 - {doc_type}",
+            "content": "（文书生成异常，请稍后重试或联系人工咨询。）",
+            "type": doc_type,
+        }
 
 
 

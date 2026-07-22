@@ -96,6 +96,20 @@ class OpenAIProvider(BaseLLM):
             }
 
         content = choice.message.content or ""
+
+        # 推理模型（如 StepFun reasoning、o1/o3、deepseek-reasoner）可能将
+        # 最终答案放在 reasoning_content 中，content 留空。此时尝试回退。
+        if not content.strip():
+            reasoning = getattr(choice.message, "reasoning_content", None)
+            if reasoning and reasoning.strip():
+                content = reasoning.strip()
+                logger.info(
+                    "LLM 使用 reasoning_content 作为输出（content 为空）",
+                    model=self.model,
+                    provider=self.provider_name,
+                    reasoning_length=len(reasoning),
+                )
+
         if not content.strip():
             # 空 completion（推理模型 token 预算耗尽等）——记录以便排查
             logger.warning(

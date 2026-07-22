@@ -34,7 +34,7 @@ import uuid
 import asyncio
 from datetime import datetime
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 
 from app.core.logging import get_logger
 from app.core.tracing import tracer
@@ -120,11 +120,13 @@ async def websocket_chat(websocket: WebSocket, session_id: str = None):
     try:
         # 发送连接确认
         current_phase = graph_state.get("current_phase", "intake")
+        quality_warning = graph_state.get("quality_warning") or ""
         await websocket.send_json({
             "type": "connected",
             "session_id": session_id,
             "phase": current_phase,
             "message": _get_welcome_message(current_phase),
+            "quality_warning": quality_warning,
         })
 
         # 主消息循环
@@ -141,6 +143,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str = None):
 
             elif msg_type == "feedback":
                 await _handle_feedback(websocket, session_id, user_id, message, graph_state)
+
+            elif msg_type == "toggle_plan":
+                await _handle_toggle_plan(websocket, session_id, message, graph_state)
 
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
@@ -256,13 +261,18 @@ async def _run_graph_task(
         logger.info("Graph 任务被取消（连接断开）", session_id=session_id)
         raise
     except Exception as e:
-        logger.error("Graph 执行失败", session_id=session_id, error=str(e))
-        # 仅在连接仍存活时推送错误
+        error_msg = str(e) or repr(e)
+        logger.error(
+            "Graph 执行失败",
+            session_id=session_id,
+            error=error_msg,
+            exc_info=True,
+        )
         if manager.is_connected(session_id):
             try:
                 await websocket.send_json({
                     "type": "error",
-                    "message": f"AI 处理出错: {str(e)[:100]}",
+                    "message": f"AI 处理出错: {error_msg[:200]}",
                     "recoverable": True,
                 })
             except Exception:
@@ -345,6 +355,134 @@ async def _handle_feedback(
         "type": "feedback_received",
         "message": "感谢您的反馈！",
     })
+
+
+# ============================================================
+# 动态修改执行计划
+# ============================================================
+
+_ALLOWED_TOGGLE_PHASES = {
+    "intake",
+    "human_confirm",
+    "statute_confirm",
+    "case_confirm",
+    "document_confirm",
+}
+
+
+async def _handle_toggle_plan(
+    websocket: WebSocket,
+    session_id: str,
+    message: dict,
+    graph_state: dict,
+):
+    """处理前端动态修改执行计划（node_groups toggle）
+
+    安全约束：
+    - graph 不处于执行中（manager.is_processing 为 False）
+    - 当前 phase 处于允许修改的窗口：
+      * intake（未启动或追问中，无已完成 stage）
+      * 4 个 HITL 确认点（graph 停在 END，checkpoint 已写入）
+    """
+    current_phase = graph_state.get("current_phase", "intake")
+
+    if current_phase not in _ALLOWED_TOGGLE_PHASES:
+        await websocket.send_json({
+            "type": "error",
+            "message": (
+                f"当前阶段 [{current_phase}] 不允许修改执行计划，"
+                "请等待当前阶段完成后重试。"
+            ),
+            "recoverable": True,
+        })
+        return
+
+    if manager.is_processing(session_id):
+        await websocket.send_json({
+            "type": "error",
+            "message": "正在处理中，请稍候后再修改执行计划",
+            "recoverable": True,
+        })
+        return
+
+    node_groups = message.get("node_groups", [])
+    if not node_groups:
+        await websocket.send_json({
+            "type": "error",
+            "message": "node_groups 不能为空",
+            "recoverable": True,
+        })
+        return
+
+    from app.agents.plan import (
+        node_groups_to_plan,
+        validate_node_groups,
+        merge_node_status,
+        initial_node_status,
+    )
+
+    new_plan = node_groups_to_plan(node_groups)
+    warning = validate_node_groups(node_groups)
+
+    current_node_status = graph_state.get("node_status", {})
+    merged_status = merge_node_status(current_node_status, new_plan)
+
+    graph_state["session_plan"] = new_plan
+    graph_state["node_status"] = merged_status
+    graph_state["quality_warning"] = warning or None
+
+    manager.session_states[session_id] = graph_state
+
+    await _persist_plan_update(session_id, new_plan, merged_status, warning)
+
+    await websocket.send_json({
+        "type": "plan_updated",
+        "plan": new_plan,
+        "node_status": merged_status,
+        "quality_warning": warning,
+    })
+
+    if warning:
+        await websocket.send_json({
+            "type": "quality_warning",
+            "message": warning,
+        })
+
+    logger.info(
+        "执行计划已更新",
+        session_id=session_id,
+        new_plan=new_plan,
+        warning=warning,
+    )
+
+
+async def _persist_plan_update(
+    session_id: str,
+    plan: List[str],
+    node_status: Dict[str, str],
+    warning: str,
+):
+    """将更新后的 plan 持久化到数据库"""
+    try:
+        from app.core.database import get_db_session
+        from app.models import Session
+        from sqlalchemy import select
+
+        async with get_db_session() as db:
+            result = await db.execute(
+                select(Session).where(Session.session_id == session_id)
+            )
+            session = result.scalar_one_or_none()
+            if session:
+                meta = session.session_meta or {}
+                meta["session_plan"] = plan
+                meta["node_status"] = node_status
+                meta["quality_warning"] = warning
+                session.session_meta = meta
+                await db.commit()
+                logger.debug("plan 已持久化", session_id=session_id)
+    except Exception as e:
+        logger.warning(f"plan 持久化失败: {e}", session_id=session_id)
 
 
 # ============================================================
@@ -480,7 +618,7 @@ async def _send_confirm_request(websocket: WebSocket, state: dict):
             "phase": "document_confirm",
             "data": {
                 "document": state.get("legal_document", {}),
-                "doc_score": state.get("doc_score", 0),
+                "doc_score": state.get("document_score", 0),
                 "document_type": state.get("document_type", ""),
                 "actions": ["approve", "reject", "change_type"],
                 "message": "请确认生成的法律文书",
@@ -557,9 +695,14 @@ async def _init_or_recover_state(session_id: str, user_id: str) -> dict:
                 messages = messages_result.scalars().all()
 
                 # 从会话元数据恢复用户勾选的执行计划（唯一事实来源）
-                from app.agents.plan import normalize_plan, initial_node_status
-                meta = session.session_metadata or {}
-                plan = normalize_plan(meta.get("session_plan"))
+                # 注意：plan 在创建时已经过 node_groups_to_plan() / normalize_plan() 规范化，
+                # 这里直接使用存储值，不再二次 normalize（避免把 case_summary 强制加回）。
+                from app.agents.plan import initial_node_status
+                meta = session.session_meta or {}
+                plan = meta.get("session_plan") or []
+                if not plan:
+                    from app.agents.plan import normalize_plan
+                    plan = normalize_plan(None)
 
                 logger.info("从数据库恢复会话状态", session_id=session_id, plan=plan)
                 return {
@@ -572,6 +715,7 @@ async def _init_or_recover_state(session_id: str, user_id: str) -> dict:
                     "structured_case": None,
                     "session_plan": plan,
                     "node_status": initial_node_status(plan),
+                    "quality_warning": meta.get("quality_warning"),
                     "token_usage": {},
                     "total_cost": 0,
                 }

@@ -100,12 +100,17 @@ export const sessionApi = {
      * 然后用 wsManager.connect(session_id) 建立 WebSocket 连接
      *
      * @param userId - 可选，游客模式不传（后端用临时 UUID）
-     * @returns { session_id, user_id, ws_url, created_at }
+     * @param nodeGroups - 可选，用户勾选的节点组列表（如 ["intake_group", "statute_group"]）
+     * @returns { session_id, user_id, ws_url, created_at, quality_warning }
      */
-    async create(userId?: string): Promise<Session> {
+    async create(userId?: string, nodeGroups?: string[]): Promise<Session> {
+        const body: Record<string, any> = { user_id: userId }
+        if (nodeGroups && nodeGroups.length > 0) {
+            body.node_groups = nodeGroups
+        }
         return request('/api/v1/sessions', {
             method: 'POST',
-            body: JSON.stringify({ user_id: userId }),
+            body: JSON.stringify(body),
         })
     },
 

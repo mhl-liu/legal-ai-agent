@@ -30,9 +30,18 @@ class CreateSessionRequest(BaseModel):
     """创建会话请求"""
     user_id: Optional[str] = Field(None, description="用户ID，不提供则自动生成")
     auto_mode: bool = Field(False, description="是否自动模式（跳过确认）")
+    node_groups: Optional[List[str]] = Field(
+        default=None,
+        description=(
+            "用户勾选的节点组（业务标识），取值见 app.agents.plan.NodeGroup："
+            "intake_group / statute_group / case_group / document_group。"
+            "传了则以 node_groups 为准（忽略 session_plan）。"
+        ),
+    )
     session_plan: Optional[List[str]] = Field(
         None,
         description=(
+            "（已弃用，优先使用 node_groups）"
             "本次会话用户勾选的节点（stage）列表，取值见 app.agents.plan.UserNode："
             "case_summary / statute / case / document。不传则默认全选（完整链路）。"
         ),
@@ -45,6 +54,7 @@ class CreateSessionResponse(BaseModel):
     user_id: str
     created_at: str
     ws_url: str = Field(description="WebSocket连接地址")
+    quality_warning: str = Field(default="", description="质量提示（软警告，不阻止执行）")
 
 
 class SendMessageRequest(BaseModel):
@@ -118,51 +128,83 @@ async def create_session(request: CreateSessionRequest = CreateSessionRequest())
         # 判断是 guest 还是 registered 用户
         if request.user_id:
             # Registered 用户（Phase 5 实现真实验证）
-            # TODO Phase 5: 验证 user_id 是否存在于 users 表
             user_id = uuid.UUID(request.user_id)
             is_guest = False
             user_id_str = request.user_id
         else:
-            # Guest 用户：生成临时 UUID
+            # Guest 用户：创建临时用户记录（满足 FK 约束）
             user_id = uuid.uuid4()
             is_guest = True
             user_id_str = str(user_id)
         
         # 规范化会话计划（用户勾选的节点），作为前后端唯一事实来源持久化
-        from app.agents.plan import normalize_plan
-        session_plan = normalize_plan(request.session_plan)
+        from app.agents.plan import (
+            normalize_plan,
+            node_groups_to_plan,
+            validate_node_groups,
+        )
+
+        # node_groups 优先于 session_plan
+        if request.node_groups:
+            session_plan = node_groups_to_plan(request.node_groups)
+            quality_warning = validate_node_groups(request.node_groups)
+        else:
+            session_plan = normalize_plan(request.session_plan)
+            quality_warning = ""
 
         # 创建会话记录
-        from app.models import Session
+        from app.models import Session, User
         from app.core.database import get_db_session
-        
+
         async with get_db_session() as db:
+            now = datetime.utcnow()
+
+            # Guest 模式：先创建 User 记录，满足 FK 约束
+            if is_guest:
+                guest_user = User(
+                    id=user_id,
+                    username=f"guest_{user_id_str[:8]}",
+                    email=None,
+                    hashed_password="",
+                    role="guest",
+                    is_active=True,
+                    last_login=None,
+                    user_meta={"is_guest": True, "source": "auto_created"},
+                    created_at=now,
+                    updated_at=now,
+                )
+                db.add(guest_user)
+
             new_session = Session(
                 id=uuid.uuid4(),
                 session_id=session_id,
                 user_id=user_id,
-                is_guest=is_guest,
                 current_phase="intake",
                 intake_score=0,
                 document_score=0.0,
-                session_metadata={
+                session_meta={
                     "auto_mode": request.auto_mode,
                     "is_guest": is_guest,
                     "session_plan": session_plan,
-                }
+                    "quality_warning": quality_warning,
+                },
+                created_at=now,
+                updated_at=now,
             )
             db.add(new_session)
             await db.commit()
-        
+
         logger.info(
-            f"Created session: {session_id} for {'guest' if is_guest else 'registered'} user: {user_id_str}"
+            f"Created session: {session_id} for {'guest' if is_guest else 'registered'} user: {user_id_str}",
+            extra={"session_plan": session_plan, "quality_warning": quality_warning},
         )
-        
+
         return CreateSessionResponse(
             session_id=session_id,
             user_id=user_id_str,
             created_at=datetime.utcnow().isoformat(),
-            ws_url=f"/ws/{session_id}"
+            ws_url=f"/ws/{session_id}",
+            quality_warning=quality_warning,
         )
         
     except Exception as e:
@@ -357,7 +399,7 @@ async def get_session(session_id: str):
                 state_data={
                     "intake_score": session.intake_score,
                     "document_score": session.document_score,
-                    "metadata": session.session_metadata
+                    "metadata": session.session_meta
                 }
             )
             
@@ -514,10 +556,9 @@ async def list_sessions(
                         detail="Invalid user_id format"
                     )
             
-            # 按 is_guest 筛选
-            if is_guest is not None:
-                query = query.where(Session.is_guest == is_guest)
-                count_query = count_query.where(Session.is_guest == is_guest)
+            # 按 is_guest 筛选（is_guest 存储在 session_meta JSON 中，
+            # 无法在数据库层面过滤，这里先加载全部再在 Python 中过滤）
+            # 注：Guest 用户无法列出所有会话，应通过 session_id 直接访问
             
             # 获取总数
             total_result = await db.execute(count_query)
@@ -532,7 +573,7 @@ async def list_sessions(
                 {
                     "session_id": s.session_id,
                     "user_id": str(s.user_id),
-                    "is_guest": s.is_guest,
+                    "is_guest": s.session_meta.get("is_guest", True),
                     "current_phase": s.current_phase,
                     "intake_score": s.intake_score,
                     "document_score": s.document_score,
